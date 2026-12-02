@@ -104,4 +104,4 @@ py -3.9 -m ruff format --check agent_platform tests/gates/test_o8_l2_productizat
 py -3.9 -m compileall -q agent_platform tests
 ```
 
-门禁覆盖原文范围一致性、结构化 Attempt/Review Diff、重复和跨 Run 批量审核拒绝、批量审核逐条结果、完成 Run 资料包清单和 manifest 哈希。O8-L2 通过只代表本地交付能力可运行，不代表生产前端、多人会签、远程对象存储或生产级导出脱敏治理已完成。
+门禁覆盖原文范围一致性、结构化 Attempt/Review Diff、重复和跨 Run 批量审核拒绝、批量审核逐条结果、完成 Run 资料包清单和 manifest 哈希。O8-L2 通过只代表本地交付能力可运行，不代表生产前端、多人会签、远程对象存储或生产级导出脱敏治理已完成。阶段冻结和人工控制面演示见 [o8-l2-freeze.md](o8-l2-freeze.md)。

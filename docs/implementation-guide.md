@@ -473,6 +473,11 @@ ArtifactStore.put(artifact_id, content) → URI
 /api/v1/runs/{run_id}/events
 /api/v1/runs/{run_id}/artifacts
 /api/v1/runs/{run_id}/reviews
+/api/v1/runs/{run_id}/source
+/api/v1/runs/{run_id}/attempt-diff
+/api/v1/runs/{run_id}/review-diff
+POST /api/v1/runs/{run_id}/reviews/batch
+GET  /api/v1/runs/{run_id}/delivery-package
 /api/v1/error-inbox
 /api/v1/reviews/{review_id}/approve
 /api/v1/reviews/{review_id}/reject
@@ -549,11 +554,11 @@ error-inbox list / inspect / reconcile
 
 门禁：模型变更可比较、可回归、可回滚；真实凭据只在隔离环境使用。
 
-### P4 产品化和更多工作流
+### P4 产品化和更多工作流（O8-L2 已完成，O8-L3/生产专项延期）
 
-交付 Evidence/Attempt Diff 管理台、character-sheet、production-plan 等工作流、Workflow 发布和版本迁移、工作流级权限和审批。
+O8-L2 已交付并冻结 Evidence 原文高亮、Attempt/Review Diff、Run 内批量审核和本地 ZIP 交付资料包，冻结证据见 [o8-l2-freeze.md](o8-l2-freeze.md)。
 
-门禁：每个新工作流独立通过 Schema、Evidence、Review、Recovery、API/CLI 和导出测试。
+剩余的 character-sheet、production-plan、Workflow 发布和版本迁移、多人会签、工作流级审批、生产导出治理属于 O8-L3 或生产专项，不得写成当前已支持能力。新工作流进入实现前，必须独立通过 Schema、Evidence、Review、Recovery、API/CLI 和导出测试。
 
 ## 16. 测试策略
 

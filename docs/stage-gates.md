@@ -500,6 +500,7 @@ O8-L2 继续使用本地 `script-to-storyboard`，只补齐管理台和交付层
 - `agent_platform/cli.py`：`export package`；
 - `tests/gates/test_o8_l2_productization_gate.py`：Source、Diff、批量审核错误边界和资料包哈希清单门禁；
 - `docs/o8-l2-productization.md`：API、管理台路径、交付清单和本地验收命令。
+- `docs/o8-l2-freeze.md`：同一脱敏演示 Run 的人工控制面演示、Review/Attempt 结果、ZIP hash 核对和冻结边界。
 
 O8-L2 门禁结果：
 
@@ -509,7 +510,9 @@ O8-L1 + O8-L2：6 passed
 Ruff / format / compileall：通过
 ```
 
-O8-L2 的限制：批量审核仍是同一 Run 内的本地同步操作，不提供多人会签、复杂审批策略或跨 Run 事务；资料包仍依赖本地 Artifact 内容和同步导出，不提供生产对象存储、脱敏策略、分页/流式大文件导出或长期归档；更多工作流、人物/场景/道具表、生产前端和 O5-P/O6-P 仍延期。下一阶段应先冻结 O8-L2，再为任何 O8-L3 工作流扩展单独写 Contract 和门禁。
+O8-L2 人工演示已完成并冻结：`run_8e80e32fdf737724` 最终为 `completed`；2 个 Evidence 均有高亮；3 个 Review 为 `approved → rejected → approved`；12 个 Attempt、42 个 RunEvent；Attempt Diff 可用、Review Diff 返回 2 个场景；交付 ZIP 为 10,121 bytes，Manifest 的 10 个文件 hash 全部匹配，ZIP SHA-256 为 `69eb4c3e9b91c37074a3961777926e64993c52f5b88651baa3ba9733679385b1`。
+
+O8-L2 的限制：批量审核仍是同一 Run 内的本地同步操作，不提供多人会签、复杂审批策略或跨 Run 事务；资料包仍依赖本地 Artifact 内容和同步导出，不提供生产对象存储、脱敏策略、分页/流式大文件导出或长期归档；更多工作流、人物/场景/道具表、生产前端和 O5-P/O6-P 仍延期。下一阶段只能在冻结基础上为 O8-L3 或生产专项单独写 Contract 和门禁，不能继续向 O8-L2 追加范围。
 
 ## 阶段 1 当前验收
 

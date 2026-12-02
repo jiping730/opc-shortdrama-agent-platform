@@ -622,13 +622,19 @@ O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出
 
 ### 11.1 对应能力矩阵
 
-补齐：
+O8-L2 已补齐并冻结：
+
+- Evidence 原文高亮；
+- Attempt/Review Diff；
+- Run 内批量审核；
+- 带 Manifest hash 的本地 ZIP 交付资料包。
+
+O8-L3 或生产专项再补齐：
 
 - character-sheet；
 - production-plan；
 - Workflow 发布；
 - WorkflowVersion 迁移；
-- Evidence/Attempt Diff；
 - 多人审核和审批策略。
 
 ### 11.2 主要实现
@@ -645,16 +651,20 @@ O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出
 - API、CLI 和导出；
 - 独立 Gate Tests。
 
-管理台增加：
+O8-L2 已交付的管理台能力：
 
 - Evidence 原文高亮；
 - Attempt Diff；
-- Artifact lineage 图；
 - Review 批量操作；
-- Error Inbox 处理；
+- 交付资料包下载。
+
+O8-L3/生产专项候选：
+
+- Artifact lineage 图；
 - 运行比较；
 - 规则和模型版本筛选；
-- 成本、质量和延迟看板。
+- 成本、质量和延迟看板；
+- 多人会签和审批策略。
 
 ### 11.3 实现后新增功能
 

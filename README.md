@@ -31,7 +31,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L3（FakeModel/Runtime 指标闭环）已通过：实际运行结果可接入 Scorer，并采集确定性 Token 估算、模型/Run 耗时、显式单价成本估算、Attempt 重试数和审核人工修改率。
 - O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
-- O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；更多工作流和生产前端仍延期。
+- O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
 
 Runtime v1 已具备：
 
@@ -333,7 +333,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-本次离线全量基线为 `134 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `138 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
 
 也可以使用仓库内的 Makefile：
 
@@ -364,6 +364,7 @@ make run
 - [extension-guide.md](docs/extension-guide.md)：WorkflowAdapter、Provider、Tool 和存储扩展方法；
 - [security-scanning.md](docs/security-scanning.md)：脱敏、secret scanning 和 Git 交付检查。
 - [o6-security.md](docs/o6-security.md)：O6 身份、权限、Secret 和审计的本地实现与使用方式。
+- [o8-l2-freeze.md](docs/o8-l2-freeze.md)：O8-L2 本地人工演示、资料包 hash 核对、冻结结论和后续入口条件。
 
 受保护参考资产始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
 
@@ -379,7 +380,7 @@ make run
 - O8-L1/O8-L2 已提供本地 `OPC Studio` 工作台、Evidence 高亮、Attempt/Review Diff、批量审核和完整本地交付资料包；仍未提供人物/场景/道具表、更多业务工作流、生产前端部署和生产级导出治理。
 - 不实现真实视频、图片或音频生成。
 
-O8-L2 已完成本地第一条工作流的可审计交付闭环；下一步应保持范围冻结，先评估 O8-L3（更多业务资料表或第二条工作流）的独立 Contract，再决定是否开发。服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
+O8-L2 已冻结本地第一条工作流的可审计交付闭环；下一步不向 O8-L2 追加功能，应先为 O8-L3（建议从只读人物/场景/道具/镜头资料投影开始）或第二条工作流单独定义 Contract，再决定是否开发。服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
 
 ## 安全与 Git 交付
 

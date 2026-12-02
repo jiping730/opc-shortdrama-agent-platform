@@ -564,8 +564,13 @@ POST /api/v1/runs/{run_id}/retry
 GET  /api/v1/runs/{run_id}/events
 GET  /api/v1/runs/{run_id}/artifacts
 GET  /api/v1/runs/{run_id}/reviews
+GET  /api/v1/runs/{run_id}/source
+GET  /api/v1/runs/{run_id}/attempt-diff
+GET  /api/v1/runs/{run_id}/review-diff
+POST /api/v1/runs/{run_id}/reviews/batch
 POST /api/v1/reviews/{review_id}/approve
 POST /api/v1/reviews/{review_id}/reject
+GET  /api/v1/runs/{run_id}/delivery-package
 GET  /api/v1/error-inbox
 ~~~
 
@@ -740,7 +745,7 @@ O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当�
 9. O7-L4 不包含真实网络 Provider、供应商账单 API、跨主机长期质量采集或生产 SLO；
 10. 在 O5-P/O6-P 和真实 Provider 生产质量验收完成前，不能把平台描述为生产级企业平台。
 11. O8-L1 已完成本地 `OPC Studio`、项目读模型、Run/Review/Evidence/Artifact/Error Inbox 展示和 JSON/CSV/HTML HTTP 导出；
-12. O8-L2 已完成 Evidence 原文高亮、Attempt/Review Diff、Run 内批量审核和带哈希 Manifest 的本地 ZIP 资料包；更多工作流、多人会签、生产对象存储和生产前端仍未完成。
+12. O8-L2 已完成 Evidence 原文高亮、Attempt/Review Diff、Run 内批量审核和带哈希 Manifest 的本地 ZIP 资料包；冻结证据见 [o8-l2-freeze.md](o8-l2-freeze.md)。更多工作流、多人会签、生产对象存储和生产前端仍未完成。
 
 真实演练环境清理后，不能把“历史通过证据”误写成“当前环境可立即复现”。重新演练必须使用独立 Compose project、磁盘空间预检和不默认构建的启动方式。
 
