@@ -520,52 +520,58 @@ O6-P 目标：
 - 质量、成本、延迟和人工修改指标；
 - 降级、限流和模型回滚。
 
-### 10.2 主要实现
+### 10.2 O7-L1 已完成：评测数据与版本 Contract
 
-新增：
+O7-L1 先固定评测输入和版本语义，不提前实现 Scorer 或真实 Provider 回归。已新增：
 
 ~~~text
 agent_platform/evaluation/
-├── datasets.py
-├── runners.py
-├── metrics.py
-├── baselines.py
-└── reports.py
+├── __init__.py
+└── datasets.py
+examples/evaluation/golden_cases.json
+tests/gates/test_o7_l1_contract_gate.py
 ~~~
 
 实现内容：
 
-- 建立脱敏 Golden Script 数据集；
-- 为每条样本保存期望结构、Evidence 规则和人工评分；
-- 固定模型、Prompt、Schema 和规则版本；
-- 统计结构化成功率、Evidence 覆盖率、场景完整率、人工修改率；
-- 记录 Token、耗时、成本和重试；
-- 允许模型 Provider 降级和版本回滚；
-- 真实模型测试只在隔离环境运行，不进入默认 CI。
+- 只接受 `synthetic` 或 `redacted_fixture` 来源类型；
+- 为每个 Case 保存期望场景、事实、Evidence 原文范围和 Shot 规则；
+- 固定 dataset、model、Prompt、Schema、Parser 和 Workflow 版本；
+- 根据来源和脚本生成稳定 Case/Scene ID；
+- 对完整 Case 生成确定性 fingerprint，版本元数据变化会改变 fingerprint；
+- 使用 Pydantic `extra="forbid"` 拒绝未知字段；
+- 拒绝绝对路径、secret-like 内容和非公开来源；
+- 生成可 JSON round-trip 的 `EvaluationReceipt`，状态仅表示 Contract 已验证。
 
-### 10.3 实现后新增功能
+O7-L1 通过证据为 `tests/gates/test_o7_l1_contract_gate.py` 的 12 项门禁、全量 `116 passed, 5 skipped`、Ruff 检查和格式检查。该阶段不新增数据库迁移、API、CLI 或真实模型调用。
 
-- 可以判断模型版本是否真的变好；
-- Prompt 修改有回归对比；
-- 可以定位是模型、规则还是 Evidence 导致失败；
-- 可以按成本、延迟和质量选择 Provider；
-- 真实模型异常时可以降级到备用 Provider；
-- 模型变更有可审计的版本记录。
+### 10.3 O7-L1 实现后新增功能
 
-### 10.4 测试和验收
+- 可以在本地加载一份版本明确且可复现的 Golden Dataset；
+- 可以证明评测 Case 的来源边界、Evidence 范围和 Shot 规则是合法的；
+- 可以对同一 Case 生成稳定 fingerprint，发现版本或样本内容变化；
+- 可以把 Contract 验证结果序列化为 Receipt，供后续 Scorer 和报告使用；
+- 公开样例不依赖公司数据、内部路径、账号、密钥或外部服务。
 
-- Golden dataset 回归；
-- 有效 JSON、非法 JSON、Schema 错误测试；
-- Evidence 错误检测；
-- 成本和延迟统计测试；
-- 降级和回滚测试；
-- 模型版本不可变记录测试。
+### 10.4 O7-L2 下一步：Scorer 与离线回归
 
-### 10.5 完成门槛
+O7-L2 才实现：
 
-- 每次模型变更都有评测报告；
-- 质量指标达到预设阈值；
-- 真实模型失败不会破坏 Runtime 的 Attempt、Artifact 和审计语义。
+- 读取 O7-L1 Dataset Contract，执行结构化 Schema、场景、Evidence 和字段规则评分；
+- 记录结构化成功率、Evidence 覆盖率、场景完整率和人工修改率；
+- 形成可比较的 Baseline、回归 Receipt 和本地 HTML/JSON 报告；
+- 将 FakeModel 离线回归纳入默认门禁；
+- 真实模型测试保持显式 opt-in，只在隔离环境执行。
+
+O7-L2 未完成前，不得声称已经支持模型质量、成本、延迟、降级或真实 Provider 回归评估。
+
+### 10.5 O7 长期完成门槛
+
+- 每次模型、Prompt 或 Schema 变更都有可追溯评测报告；
+- 质量指标和 Evidence 规则达到预设阈值；
+- 成本、延迟和重试数据有明确采集来源；
+- 真实模型失败不会破坏 Runtime 的 Attempt、Artifact 和审计语义；
+- 评测数据、报告和导出路径持续通过脱敏与 secret scanning 门禁。
 
 ## 11. R8 更多工作流和管理台产品化
 

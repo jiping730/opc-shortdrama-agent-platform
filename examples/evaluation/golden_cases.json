@@ -1,0 +1,96 @@
+{
+  "dataset_id": "shortdrama-synthetic-v1",
+  "dataset_version": "1.0.0",
+  "schema_version": "evaluation-dataset.v1",
+  "cases": [
+    {
+      "case_id": "eval-case_605d10a531e1243f",
+      "title": "A fictional ticket in the rain",
+      "script_text": "SCENE 1: Studio\nLina holds a ticket.\n\nSCENE 2: Street\nLina walks in rain.\n",
+      "source": {
+        "source_type": "synthetic",
+        "source_id": "sample-golden-001",
+        "description": "A fully fictional and redacted-free contract fixture created for offline tests."
+      },
+      "versions": {
+        "dataset_version": "1.0.0",
+        "model_version": "fake-v1",
+        "prompt_version": "storyboard-prompt.v1",
+        "schema_version": "storyboard.v1",
+        "parser_version": "deterministic.v1",
+        "workflow_version": "script-to-storyboard.1.0.0"
+      },
+      "expected_scenes": [
+        {
+          "scene_id": "eval-scene_5596838b0b7efc63",
+          "scene_no": 1,
+          "source_start": 0,
+          "source_end": 36,
+          "source_text": "SCENE 1: Studio\nLina holds a ticket.",
+          "evidence_ids": ["eval-evidence-studio"]
+        },
+        {
+          "scene_id": "eval-scene_81cd8e63076549ac",
+          "scene_no": 2,
+          "source_start": 38,
+          "source_end": 73,
+          "source_text": "SCENE 2: Street\nLina walks in rain.",
+          "evidence_ids": ["eval-evidence-street"]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "evidence_id": "eval-evidence-studio",
+          "scene_id": "eval-scene_5596838b0b7efc63",
+          "source_start": 0,
+          "source_end": 36,
+          "source_text": "SCENE 1: Studio\nLina holds a ticket.",
+          "content_hash": "a3e0cf26b6de610d56373376962fc26c12cc10e4d7e558377fac94981c18f116"
+        },
+        {
+          "evidence_id": "eval-evidence-street",
+          "scene_id": "eval-scene_81cd8e63076549ac",
+          "source_start": 38,
+          "source_end": 73,
+          "source_text": "SCENE 2: Street\nLina walks in rain.",
+          "content_hash": "8b46d0da990360de2ff9f3de66cf5f96cc2412cb1d709986387cdb16fab37062"
+        }
+      ],
+      "expected_facts": [
+        {
+          "fact_id": "fact-lina-studio",
+          "scene_id": "eval-scene_5596838b0b7efc63",
+          "kind": "prop",
+          "value": "Lina holds a ticket",
+          "evidence_ids": ["eval-evidence-studio"]
+        },
+        {
+          "fact_id": "fact-lina-street",
+          "scene_id": "eval-scene_81cd8e63076549ac",
+          "kind": "action",
+          "value": "Lina walks in rain",
+          "evidence_ids": ["eval-evidence-street"]
+        }
+      ],
+      "shot_rules": {
+        "required_fields": [
+          "scene_id",
+          "shot_id",
+          "shot_type",
+          "duration_hint",
+          "location",
+          "characters",
+          "action",
+          "camera",
+          "dialogue_or_voiceover",
+          "visual_intent",
+          "evidence_ids"
+        ],
+        "minimum_shots_per_scene": 1,
+        "evidence_required": true,
+        "allowed_shot_types": ["wide", "medium", "close-up"]
+      },
+      "tags": ["offline", "synthetic", "storyboard"]
+    }
+  ]
+}

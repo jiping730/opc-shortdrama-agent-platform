@@ -15,7 +15,7 @@
 | O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
-| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | 仅规划 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1 离线数据 Contract 已通过；Scorer/Baseline/真实模型评测延期 |
 | O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
@@ -307,6 +307,37 @@ O6-P 延期项：
 - 多主机身份生命周期、长期密钥轮换和生产安全审计归档。
 
 O6-L 通过后允许进入 O7；进入后续阶段不代表 O6-P 生产安全验收完成。当前导出器只提供授权范围内的完整导出，脱敏导出尚未作为已支持能力对外承诺。O5-P 的生产长期 Worker/Outbox 能力仍按延期口径执行。
+
+## O7-L1 当前验收（离线评测数据 Contract 已通过）
+
+O7-L1 只建立可审计、可复现且不含敏感数据的评测样本 Contract，不实现质量 Scorer、Baseline、成本计量或真实模型回归。该边界适配当前只有本地服务、公开 Git 发布门禁仍延期的环境；不会因为建立样本格式而虚报真实模型质量。
+
+已形成的实现证据：
+
+- `agent_platform/evaluation/datasets.py`：`EvalCase`、`EvaluationDataset`、`EvalScene`、`EvalEvidence`、`EvalFact`、`EvalShotRules`、版本元数据、稳定 Case ID、确定性 fingerprint 和可序列化 `EvaluationReceipt`；
+- `examples/evaluation/golden_cases.json`：脱敏、虚构的 `script-to-storyboard` Golden Case，包含期望场景、事实、Evidence 和 Shot 规则；
+- `tests/gates/test_o7_l1_contract_gate.py`：12 项门禁，覆盖合法加载、必需 metadata、来源类型、稳定 fingerprint、未知字段、绝对路径/secret-like 内容和 JSON round-trip；
+- 不新增数据库迁移、API、CLI 或外部服务依赖；样本加载是纯本地 JSON 校验。
+
+O7-L1 验收结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o7_l1_contract_gate.py -q --basetemp=.pytest-tmp-o7-l1
+12 passed
+
+py -3.9 -m pytest -q --basetemp=.pytest-tmp-o7-all
+116 passed, 5 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+
+py -3.9 -m ruff format --check .
+87 files already formatted
+```
+
+5 个跳过项是未配置 `STAGE2_POSTGRES_URL`、`POSTGRES_TEST_DATABASE_URL` 或 `S3_TEST_*` 的既有真实服务专项；O7-L1 本身不依赖这些服务。
+
+O7-L1 已通过，允许进入 O7-L2 设计和实现。O7-L2 才负责读取 Dataset 执行结构化 Scorer、Evidence 覆盖率、场景完整率和回归 Receipt；在 O7-L2 通过前，不得宣称平台已经具备模型质量评测、成本评估或真实 Provider 回归能力。真实模型评测仍需显式配置和隔离环境，不进入默认离线门禁。
 
 ## 阶段 1 当前验收
 
