@@ -179,7 +179,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 ## 7. 独立门禁
 
-O8-L3 必须新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`。在该门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为已支持。
+已先新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`，当前只覆盖 C0～C2 的 test-only Contract oracle，不调用生产投影模块。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为已支持。
 
 ### C0：范围与边界门禁
 
@@ -200,6 +200,8 @@ O8-L3 必须新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`�
 - Evidence offset 与原文切片逐字一致；
 - 跨 ScriptVersion、跨 Run、未知 Evidence 和无依据自由文本都被拒绝；
 - Shot 只来自最终 Storyboard，失败 Attempt 不会泄漏到结果。
+
+当前 C0～C2 测试结果：`3 passed`。这只证明 Contract oracle、Schema、稳定 ID/hash、Evidence range 和 Artifact lineage 规则已固定；C3～C7 尚未实现，生产投影模块也尚未开始。
 
 ### C3：Run 状态门禁
 

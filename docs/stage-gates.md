@@ -524,7 +524,7 @@ O8-L3 不直接进入第二条 Workflow。当前只规划“只读创作资料�
 - 只新增 `GET /api/v1/runs/{run_id}/materials`，不新增写操作、不改 Runtime、不建独立人物表；
 - 采用确定性 ID、排序和 `projection_hash`，重复读取不得写数据库或产生事件；
 - C0～C7 独立门禁覆盖范围、Schema、Evidence/lineage、Run 状态、只读幂等、权限脱敏、管理台和人工演示；
-- 进入编码前必须先让 C0～C2 的 Contract/纯函数测试通过；当前不得把 O8-L3 写成已支持能力。
+- `tests/gates/test_o8_l3_materials_contract_gate.py` 已先固定 C0～C2 的 test-only Contract oracle，当前结果为 `3 passed`；生产投影模块和 C3～C7 尚未开始，当前不得把 O8-L3 写成已支持能力。
 
 ## 阶段 1 当前验收
 

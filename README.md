@@ -333,7 +333,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-本次离线全量基线为 `138 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `141 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。跳过项不影响 C0～C2 的 O8-L3 Contract oracle 门禁。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
 
 也可以使用仓库内的 Makefile：
 
