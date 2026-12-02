@@ -33,6 +33,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
 - O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
 - O8-L3（只读创作资料投影）已通过并冻结：完成 Materials 纯投影、只读 API、O6 `project.read` 授权、OPC Studio 资料页和 Scene 筛选；C0～C7 定向门禁通过（3 passed、3 passed、1 passed、1 passed）。三场景脱敏人工演示和 JSON Receipt 见 [O8-L3 冻结记录](docs/o8-l3-freeze.md) 与 [C7 Receipt](docs/o8-l3-c7-receipt.json)。这只是本地 SQLite/FakeModel Contract，不代表生产验收。
+- O8-L4（`script-to-character-sheet`）当前只完成 Contract 规划和 L4-0 C0～C2 纯 Contract 测试（3 passed），尚未实现 Runtime、数据库、API、CLI 或真实 Provider；边界见 [O8-L4 Contract](docs/o8-l4-character-sheet-contract-and-gates.md)。
 
 Runtime v1 已具备：
 
@@ -369,6 +370,7 @@ make run
 - [o8-l2-freeze.md](docs/o8-l2-freeze.md)：O8-L2 本地人工演示、资料包 hash 核对、冻结结论和后续入口条件。
 - [o8-l3-contract-and-gates.md](docs/o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、C0～C7 门禁和冻结边界。
 - [o8-l3-freeze.md](docs/o8-l3-freeze.md)：O8-L3 三场景脱敏人工演示、C7 结果和本地冻结说明。
+- [o8-l4-character-sheet-contract-and-gates.md](docs/o8-l4-character-sheet-contract-and-gates.md)：O8-L4 `script-to-character-sheet` Contract 和 L4-0～L4-4 门禁（当前仅 L4-0 通过）。
 
 受保护参考资产始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
 
