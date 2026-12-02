@@ -13,6 +13,7 @@ from .dashboard import dashboard_html
 from .diffing import build_attempt_diff, build_review_diff
 from .domain import ContractViolation, WorkflowStepError
 from .exporter import export_content, render_delivery_package, run_payload
+from .materials import MaterialsProjectionError, project_materials
 from .observability import (
     AlertManager,
     AlertRule,
@@ -443,6 +444,69 @@ def _run_source_payload(run_id: str) -> dict[str, Any]:
     }
 
 
+def _materials_source(run_id: str) -> dict[str, Any]:
+    """Adapt persisted Run data to the read-only materials projector Contract."""
+
+    run = runtime.repository.get_run(run_id)
+    if run is None:
+        raise KeyError(run_id)
+    script_version = runtime.repository.get_script_version(run.script_version_id)
+    if script_version is None:
+        raise MaterialsProjectionError(
+            "materials_projection_invalid", "Run is not bound to a ScriptVersion"
+        )
+    workflow_version = runtime.repository.get_workflow_version(run.workflow_version_id)
+    if workflow_version is None:
+        raise MaterialsProjectionError(
+            "materials_projection_invalid", "Run is bound to an unknown WorkflowVersion"
+        )
+
+    context = dict(run.context_json or {})
+    step_artifacts = context.get("step_artifacts")
+    if not isinstance(step_artifacts, dict):
+        raise MaterialsProjectionError(
+            "materials_projection_not_ready", "Run has no persisted step artifacts"
+        )
+    artifact_ids: dict[str, str] = {}
+    for source_name, step_name in (
+        ("scene_index", "build_source_index"),
+        ("facts", "validate_facts"),
+        ("storyboard", "adopt_result"),
+    ):
+        artifact_id = step_artifacts.get(step_name)
+        if not isinstance(artifact_id, str) or not artifact_id:
+            raise MaterialsProjectionError(
+                "materials_projection_not_ready",
+                f"Run is missing the final {source_name} Artifact",
+            )
+        artifact_ids[source_name] = artifact_id
+
+    persisted_artifacts = {
+        artifact.id: artifact for artifact in runtime.repository.get_artifacts(run_id)
+    }
+    missing_artifacts = set(artifact_ids.values()) - set(persisted_artifacts)
+    if missing_artifacts:
+        raise MaterialsProjectionError(
+            "artifact_lineage_invalid", "Materials source Artifact is not owned by this Run"
+        )
+
+    return {
+        "run_id": run.id,
+        "project_id": run.project_id,
+        "script_version_id": script_version.id,
+        "workflow_version": workflow_version.version,
+        "status": run.status,
+        "source_text": script_version.content,
+        "source_hash": script_version.content_hash,
+        "artifact_ids": artifact_ids,
+        "artifact_run_ids": {artifact_id: run.id for artifact_id in artifact_ids.values()},
+        "evidence": context.get("evidence", []),
+        "scenes": context.get("scenes", []),
+        "facts": context.get("facts", []),
+        "shots": context.get("shots", []),
+    }
+
+
 def _project_payload(project_id: str) -> dict[str, Any]:
     project = runtime.repository.get_project(project_id)
     if project is None:
@@ -645,6 +709,20 @@ def run_source(run_id: str, request: Request) -> dict[str, Any]:
         return _run_source_payload(run_id)
     except KeyError as exc:
         raise HTTPException(404, "run source not found") from exc
+
+
+@app.get("/api/v1/runs/{run_id}/materials")
+def run_materials(run_id: str, request: Request) -> dict[str, Any]:
+    """Return a deterministic, read-only materials projection for a completed Run."""
+
+    _authorize_resource(request, "project.read", "run", run_id)
+    try:
+        return project_materials(_materials_source(run_id)).model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(404, "run not found") from exc
+    except MaterialsProjectionError as exc:
+        status_code = 409 if exc.code == "materials_projection_not_ready" else 422
+        raise HTTPException(status_code, detail={"code": exc.code, "message": str(exc)}) from exc
 
 
 @app.get("/api/v1/runs/{run_id}/attempt-diff")

@@ -532,6 +532,10 @@ class Repository:
         with self.db.session() as session:
             return session.get(RunModel, run_id)
 
+    def get_workflow_version(self, workflow_version_id: str) -> WorkflowVersionModel | None:
+        with self.db.session() as session:
+            return session.get(WorkflowVersionModel, workflow_version_id)
+
     def list_runs(self, *, project_id: str | None = None) -> list[RunModel]:
         with self.db.session() as session:
             stmt = select(RunModel).order_by(desc(RunModel.created_at))

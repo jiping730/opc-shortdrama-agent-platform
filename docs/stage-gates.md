@@ -514,9 +514,9 @@ O8-L2 人工演示已完成并冻结：`run_8e80e32fdf737724` 最终为 `complet
 
 O8-L2 的限制：批量审核仍是同一 Run 内的本地同步操作，不提供多人会签、复杂审批策略或跨 Run 事务；资料包仍依赖本地 Artifact 内容和同步导出，不提供生产对象存储、脱敏策略、分页/流式大文件导出或长期归档；更多工作流、人物/场景/道具表、生产前端和 O5-P/O6-P 仍延期。下一阶段只能在冻结基础上为 O8-L3 或生产专项单独写 Contract 和门禁，不能继续向 O8-L2 追加范围。
 
-## O8-L3 当前状态（L3-1 纯投影已实现，API/管理台尚未开始）
+## O8-L3 当前状态（L3-2 只读 API 已实现，管理台尚未开始）
 
-O8-L3 不直接进入第二条 Workflow。L3-1 已实现“只读创作资料投影”纯函数模块：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成 `materials.v1`；当前还没有 API、权限接入或管理台页面。
+O8-L3 不直接进入第二条 Workflow。L3-1 已实现“只读创作资料投影”纯函数模块，L3-2 已将它接入 `GET /api/v1/runs/{run_id}/materials`，并沿用 O6 `project.read` 资源授权；管理台资料页和人工演示仍未开始。
 
 规划文档为 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)，其中已明确：
 
@@ -525,7 +525,10 @@ O8-L3 不直接进入第二条 Workflow。L3-1 已实现“只读创作资料投
 - 采用确定性 ID、排序和 `projection_hash`，重复读取不得写数据库或产生事件；
 - C0～C7 独立门禁覆盖范围、Schema、Evidence/lineage、Run 状态、只读幂等、权限脱敏、管理台和人工演示；
 - `agent_platform/materials.py`：无数据库、无 Provider、无 Runtime 写入的纯函数投影模块；
-- `tests/gates/test_o8_l3_materials_contract_gate.py`：调用生产投影模块验证 C0～C2，当前结果为 `3 passed`；API、管理台和 C3～C7 尚未开始，当前不得把 O8-L3 写成完整已支持能力。
+- `agent_platform/api.py`：只读 source adapter 和 GET API；不新增数据库表、写操作或 O8-L2 ZIP 字段；
+- `tests/gates/test_o8_l3_materials_contract_gate.py`：调用生产投影模块验证 C0～C2，当前结果为 `3 passed`；
+- `tests/gates/test_o8_l3_materials_api_gate.py`：验证 C3～C5，当前结果为 `3 passed`；
+- C6 管理台和 C7 脱敏人工演示尚未开始，当前不得把 O8-L3 写成完整已支持能力。
 
 ## 阶段 1 当前验收
 

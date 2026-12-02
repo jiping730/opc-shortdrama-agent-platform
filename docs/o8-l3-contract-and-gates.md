@@ -2,7 +2,7 @@
 
 ## 1. 规划状态
 
-O8-L3 当前已完成 L3-1 纯函数投影模块，尚未进行数据库迁移、API 接入或管理台改造。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
+O8-L3 当前已完成 L3-1 纯函数投影模块和 L3-2 只读 API/权限接入，尚未进行管理台改造。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
 
 O8-L3 的第一子批次定义为“只读创作资料投影”：把已完成的 `script-to-storyboard` Run 中已经存在的 Scene、Fact、Shot 和 Storyboard 投影为人物、场景、地点、道具和镜头资料视图，供 OPC Studio 浏览和核对。
 
@@ -179,7 +179,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 ## 7. 独立门禁
 
-已新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`，使用脱敏 Fixture 调用 `agent_platform/materials.py`，当前覆盖 C0～C2 的纯函数 Contract。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为完整已支持。
+已新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py` 和 `tests/gates/test_o8_l3_materials_api_gate.py`。前者使用脱敏 Fixture 调用 `agent_platform/materials.py`，后者通过 FastAPI TestClient 验证 Run 状态、只读幂等和 O6 资源授权。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为完整已支持。
 
 ### C0：范围与边界门禁
 
@@ -201,7 +201,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 - 跨 ScriptVersion、跨 Run、未知 Evidence 和无依据自由文本都被拒绝；
 - Shot 只来自最终 Storyboard，失败 Attempt 不会泄漏到结果。
 
-当前 C0～C2 测试结果：`3 passed`。这证明纯投影模块已经满足 Schema、稳定 ID/hash、Evidence range 和 Artifact lineage 规则；C3～C7 尚未实现，API、权限接入、管理台和人工演示仍未完成。
+当前 C0～C2 测试结果：`3 passed`。这证明纯投影模块已经满足 Schema、稳定 ID/hash、Evidence range 和 Artifact lineage 规则。
 
 ### C3：Run 状态门禁
 
@@ -217,10 +217,19 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 ### C5：权限与脱敏门禁
 
-- 同 Workspace 且具备 `run.read` 权限可读取；
+- 同 Workspace 且具备现有 O6 `project.read` 权限可读取；
 - 跨 Workspace 资源统一 404；
 - 开启鉴权时无 Token/错误角色按 O6 Contract 拒绝；
 - 响应不包含 Secret、Provider 原始响应、数据库绝对路径或本地内部配置。
+
+L3-2 已形成的 C3～C5 API 证据：
+
+- `tests/gates/test_o8_l3_materials_api_gate.py`：`3 passed`；
+- completed Run 返回 `materials.v1`，重复 GET 响应和 `projection_hash` 一致；
+- GET 前后 SQLite 领域表计数和 FakeModel 调用数不变，接口不创建 RunEvent、Attempt、Artifact 或 Checkpoint；
+- 未完成 Run 返回 `409 materials_projection_not_ready`；
+- 鉴权开启时沿用 `_authorize_resource(..., "project.read", "run", run_id)`，同 Workspace 可读、跨 Workspace 返回 404、匿名请求返回 401；
+- source adapter 只读取当前 Run 的 ScriptVersion、Run context、最终 step Artifacts 和 WorkflowVersion，不调用模型、工具、队列或 Runtime 写接口。
 
 ### C6：API 与管理台门禁
 
@@ -247,8 +256,8 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 | 步骤 | 工作 | 新增能力 | 退出条件 |
 | --- | --- | --- | --- |
 | L3-0 | 固化 Fixture、Schema、错误码和 hash golden | 可审查的 Contract 样例 | C0～C2 纯函数测试先通过 |
-| L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | C0～C2 生产模块测试通过；C3/C4 集成门禁待 API 接入 |
-| L3-2 | 接入 GET API 和 O6 资源授权 | 可查询的只读接口 | C5 API 门禁通过 |
+| L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | 已通过：C0～C2 生产模块测试 `3 passed` |
+| L3-2 | 接入 GET API 和 O6 资源授权 | 可查询的只读接口 | 已通过：C3～C5 API/只读/权限测试 `3 passed` |
 | L3-3 | 增加管理台资料页和 Scene 筛选 | 可视化人物/场景/道具/镜头 | C6 smoke 通过 |
 | L3-4 | 脱敏本地人工演示和 Receipt | 可复核交付证据 | C7 通过后才冻结 O8-L3 |
 
