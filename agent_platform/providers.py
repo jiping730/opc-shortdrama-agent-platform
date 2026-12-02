@@ -37,6 +37,29 @@ class ModelProvider(Protocol):
 
 
 @dataclass(frozen=True)
+class ProviderUsageMetadata:
+    """Provider-reported token usage from a completed model response."""
+
+    input_tokens: int
+    output_tokens: int
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    source: str = "provider_reported"
+
+    def __post_init__(self) -> None:
+        if (
+            min(
+                self.input_tokens,
+                self.output_tokens,
+                self.cache_read_input_tokens,
+                self.cache_creation_input_tokens,
+            )
+            < 0
+        ):
+            raise ValueError("provider token usage cannot be negative")
+
+
+@dataclass(frozen=True)
 class ProviderCallMetadata:
     """Receipt metadata used to reconcile an ambiguous provider call."""
 
@@ -44,6 +67,7 @@ class ProviderCallMetadata:
     session_id: str
     nonce: str
     generation: int
+    usage: ProviderUsageMetadata | None = None
 
 
 @dataclass
@@ -235,6 +259,7 @@ class AnthropicModelAdapter:
                 session_id=self.session_id,
                 nonce=nonce,
                 generation=self._generation,
+                usage=self._provider_usage(response),
             )
             blocks = getattr(response, "content", [])
             text = getattr(blocks[0], "text", "") if blocks else ""
@@ -273,6 +298,27 @@ class AnthropicModelAdapter:
                 ErrorCode.SCHEMA_VALIDATION_FAILED, f"Anthropic field {key} must be a list"
             )
         return items
+
+    @staticmethod
+    def _provider_usage(response: Any) -> ProviderUsageMetadata | None:
+        usage = getattr(response, "usage", None)
+        if usage is None:
+            return None
+
+        def value(name: str) -> int:
+            raw = usage.get(name, 0) if isinstance(usage, dict) else getattr(usage, name, 0)
+            return int(raw or 0)
+
+        input_tokens = value("input_tokens")
+        output_tokens = value("output_tokens")
+        if input_tokens == 0 and output_tokens == 0:
+            return None
+        return ProviderUsageMetadata(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cache_read_input_tokens=value("cache_read_input_tokens"),
+            cache_creation_input_tokens=value("cache_creation_input_tokens"),
+        )
 
     def generate_facts(self, *, script_text: str, scenes: list[Scene]) -> list[Fact]:
         result = self._call(

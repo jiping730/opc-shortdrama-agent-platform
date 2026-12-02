@@ -15,7 +15,7 @@
 | O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
-| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1/O7-L2/O7-L3 本地离线验收通过；真实 Provider、账单成本和长期质量基线延期 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1～O7-L4 本地/隔离验收通过；真实网络 Provider、供应商账单和生产长期基线延期 |
 | O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
@@ -404,7 +404,64 @@ py -3.9 -m ruff format --check .
 91 files already formatted
 ```
 
-O7-L3 已通过后，下一步为 O7-L4（可选）：真实 Provider 的显式隔离评测、Provider usage 回报接入、成本校准、延迟分位数和长期 Baseline。当前仍不得把 FakeModel 指标或本地成本估算宣称为真实模型生产指标。
+O7-L3 已通过后进入 O7-L4。O7-L4 仍是本地/隔离 Contract，不要求真实网络 Provider 或服务器；它把官方 Anthropic Adapter 的 usage 读取、成本校准、延迟分位数和长期质量 Baseline 做成可复现边界，但不把注入式 SDK 响应或配置单价写成供应商账单证据。
+
+## O7-L4 当前验收（Provider usage、成本校准、延迟分位数和质量 Baseline 已通过）
+
+O7-L4 在不改变 Runtime 状态机、不新增数据库迁移/API/CLI、不启动 Docker 的前提下，补齐模型评测的可观测 Contract。真实 Provider 仍通过显式配置和官方 SDK Adapter 接入；默认 FakeModel 和默认测试继续离线运行。本阶段门禁使用注入式 Anthropic SDK 响应，不访问网络、不使用真实 API Key。
+
+已形成的实现证据：
+
+- `agent_platform/providers.py`：`ProviderUsageMetadata` 和 `ProviderCallMetadata.usage`；官方 Anthropic Adapter 读取 `input_tokens`、`output_tokens`、`cache_read_input_tokens` 和 `cache_creation_input_tokens`；
+- `agent_platform/evaluation/runtime.py`：Provider usage 优先、无 usage 时确定性估算回退、缓存 Token、定价版本/来源、成本口径和延迟分位数接入 Runtime Receipt；
+- `agent_platform/evaluation/calibration.py`：`CostObservation`、`CostCalibrationReport`、`calibrate_cost()` 和线性插值 `p50/p95/p99`；
+- `agent_platform/evaluation/baseline.py`：本地 JSON `QualityBaselineStore`、去重观察、质量均值/最小值/最大值/p50/p95、版本集合和回归比较；
+- `tests/gates/test_o7_l4_provider_quality_gate.py`：5 项门禁，覆盖 Provider usage、估算回退、成本校准、延迟分位数和长期 Baseline；
+- `docs/o7-provider-quality.md`：指标定义、使用方式、校准输入和本地边界说明。
+
+O7-L4 指标口径：
+
+- Provider usage：成功响应中的供应商回报优先，`token_source=provider_reported`；响应没有 usage 时标记为 `deterministic_char_estimate_v1`，不可伪装成真实 Token；
+- 成本：按输入、输出和缓存 Token 分项单价计算 `configured_estimate`；`calibrate_cost()` 只比较调用方提供的估算与账单/夹具观察，不自动连接账单系统；
+- 延迟：对已采集模型调用墙钟耗时做确定性线性插值，输出样本数、最小值、均值、p50、p95、p99 和最大值；空样本返回零值摘要；
+- 质量 Baseline：按 dataset/case/fingerprint 持久化不可覆盖的历史观察，重复 Receipt 去重；当前只提供本地 JSON 文件，不宣称多进程生产指标库；
+- 生产边界：真实网络 Provider E2E、真实账单 API、跨主机长期采集、质量告警和生产 SLO 仍延期到具备服务器和隔离凭据后单独验收。
+
+O7-L4 完成门槛：
+
+- Anthropic usage 可由注入式 SDK 响应进入 ModelCallMetric 和 RuntimeEvaluationMetrics；
+- 无 usage 的响应明确回退到估算，并保留 token source；
+- 成本校准能输出稳定校准 ID、偏差、相对误差和倍率；
+- 延迟 p50/p95/p99 对固定样本产生确定性结果；
+- 质量 Baseline 可保存、去重、汇总并对当前结果给出回归结论；
+- 通过定向门禁、O7-L1～L3 回归、全量测试、Ruff 和 compileall；
+- 文档明确“本地/隔离 Contract ≠ 真实 Provider 生产验收”。
+
+O7-L4 验收结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o7_l4_provider_quality_gate.py -q --basetemp=.pytest-tmp-o7-l4
+5 passed
+
+py -3.9 -m pytest tests/gates/test_o7_l1_contract_gate.py tests/gates/test_o7_l2_scorer_gate.py tests/gates/test_o7_l3_runtime_metrics_gate.py -q --basetemp=.pytest-tmp-o7-regression
+23 passed
+
+py -3.9 -m pytest -q --basetemp=.pytest-tmp-o7-all
+132 passed, 5 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+
+py -3.9 -m ruff format --check .
+95 files already formatted
+
+py -3.9 -m compileall -q agent_platform tests
+passed
+```
+
+5 个跳过项仍是未配置隔离 PostgreSQL、MinIO 真实服务环境的既有专项；它们不影响 O7-L4 的本地/隔离 Contract，但也不能被解释为真实基础设施已再次验收。
+
+O7-L4 已通过，允许进入后续产品化或未来服务器条件满足后的真实 Provider/账单/长期质量专项；不允许将本地 Contract 标记为生产级模型质量验收。
 
 ## 阶段 1 当前验收
 

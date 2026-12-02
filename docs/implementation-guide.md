@@ -33,7 +33,7 @@
 - REST API、CLI、管理页、JSON/CSV/HTML 导出；导出要求 Run 已完成审核；
 - `script-to-shotlist` 仅作为 Runtime 扩展示例，不属于 OPC 第一版公开范围。
 
-当前状态是“可运行的模块化单体 Runtime v1 + O1～O4 离线 Contract + O5-L 本地运行时验收 + O6-L 本地安全 Contract”，不是完整的 OPC 产品，也不是生产级多租户平台；O7 Eval 尚未开始。
+当前状态是“可运行的模块化单体 Runtime v1 + O1～O4 离线 Contract + O5-L 本地运行时验收 + O6-L 本地安全 Contract + O7-L1～L4 本地评测闭环”，不是完整的 OPC 产品，也不是生产级多租户平台；O5-P/O6-P 生产长期验收和真实 Provider 生产质量闭环仍延期。
 
 ### 2.2 目标完成态
 

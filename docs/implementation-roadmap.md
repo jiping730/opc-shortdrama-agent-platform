@@ -581,15 +581,15 @@ O7-L3 已新增 `agent_platform/evaluation/runtime.py`，通过 `InstrumentedMod
 
 O7-L3 明确不做：真实 Provider、真实 tokenizer、供应商账单、数据库指标持久化、分布式指标后端和长期 Baseline。默认 FakeModel 的成本口径为 `no_charge`；只有调用方显式提供单价才产生 `configured_estimate`。
 
-### 10.6 O7-L4 及长期完成门槛
+### 10.6 O7-L4 已完成：Provider usage、成本校准、延迟分位数和质量 Baseline
 
-- 每次模型、Prompt 或 Schema 变更都有可追溯评测报告；
-- 质量指标和 Evidence 规则达到预设阈值；
-- 成本、延迟和重试数据有明确采集来源；
-- 真实模型失败不会破坏 Runtime 的 Attempt、Artifact 和审计语义；
-- 评测数据、报告和导出路径持续通过脱敏与 secret scanning 门禁。
+- `ProviderUsageMetadata` 保留 Provider 报告的输入、输出和缓存 Token，并在缺少 usage 时明确回退估算；
+- `EvaluationCostPolicy` 将分项单价、货币、定价版本和来源写入指标，`calibrate_cost()` 输出稳定校准报告；
+- Runtime Receipt 输出模型调用延迟 p50/p95/p99 及样本摘要；
+- `QualityBaselineStore` 在本地 JSON Ledger 中保存去重的 Golden Case 质量观察，并对当前结果给出回归结论；
+- O7-L4 的 5 项门禁和 O7-L1～L3 回归门禁通过，评测数据、报告和导出路径继续受脱敏与 secret scanning 约束。
 
-O7-L4 作为服务器和真实 Provider 条件满足后的可选扩展，负责 provider usage 回报、成本校准、延迟分位数、真实模型隔离回归和长期质量 Baseline。
+O7-L4 的本地/隔离 Contract 已完成。服务器和真实 Provider 条件满足后仍需单独进行真实网络 E2E、账单校准、长期采样、多进程写入和质量告警验收；这些不应被本地 Contract 代替。
 
 ## 11. R8 更多工作流和管理台产品化
 

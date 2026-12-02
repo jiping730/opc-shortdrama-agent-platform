@@ -67,9 +67,9 @@
 
 | 能力 | 本项目实现 | 代码与测试证据 | 状态 | 尚未覆盖 |
 | --- | --- | --- | --- | --- |
-| Schema/规则门禁 | 当前有 Workflow Schema、Evidence coverage 和阶段测试 | `schemas.py`、`tests/gates/` | A | 尚未形成独立 Eval Case、Scorer 和 Receipt Contract |
-| 成功/失败样本 | FakeModel 有确定性成功、非法输出、超时、模型错误和 unknown 模式 | `providers.py`、阶段 7 门禁 | B | 尚未建立脱敏 Golden Dataset 和失败归因目录 |
-| 评测回执 | RunEvent、Attempt 和导出可以保留运行证据 | `repository.py`、`exporter.py` | B | 尚未建立不可变 Baseline、Runner/Scorer 版本和审计回执 |
+| Schema/规则门禁 | O7 Golden Dataset、结构化 Scorer、Evidence coverage/recall、场景完整率、Fact coverage 和阶段 Receipt | `evaluation/datasets.py`、`evaluation/scorer.py`、`tests/gates/test_o7_l1_contract_gate.py`、`test_o7_l2_scorer_gate.py` | A（本地 Contract） | 更多业务工作流、风险分级和生产质量告警尚未完成 |
+| 成功/失败样本 | FakeModel 有确定性成功、非法输出、超时、模型错误和 unknown；O7 有脱敏 Golden Case 和回归 Receipt | `providers.py`、`examples/evaluation/`、`evaluation/scorer.py`、O7 门禁 | A（本地 Contract） | 真实 Provider 样本、失败归因目录和长期生产采样尚未完成 |
+| 评测回执 | O7-L1～L3 Receipt、Provider usage/成本/延迟指标和本地质量 Baseline | `evaluation/runtime.py`、`evaluation/calibration.py`、`evaluation/baseline.py`、`tests/gates/test_o7_l4_provider_quality_gate.py` | A（本地/隔离 Contract） | 账单系统、远程指标库、并发写入、质量告警和生产 SLO 尚未完成 |
 | 风险分级 | 当前错误分类和 Review Gate 可以阻断不安全状态 | `domain.py`、`runtime.py` | B | 尚未建立低/中/高风险发布策略和人工抽检闭环 |
 | 权限和候选写入 | O6 Workspace/RBAC、审计主体和本地写入授权已实现；Eval 独立权限仍未拆出 | `security.py`、`api.py`、`cli.py`、O6 门禁 | B | 需要将评测候选与生产写入、人工授权明确隔离 |
 
@@ -84,7 +84,7 @@
 | Observability | RunEvent、Attempt、ExternalCall、时间线、Prometheus text backend、阈值告警和可选 OTel boundary | Prometheus/Alertmanager/OTel Collector 已有一次隔离真实演练证据；长期日志归档、生产通知和 SLO 管理延期 |
 | Workflow Extension | `script-to-shotlist` 复用同一 Runtime | 更多工作流、统一 Contract Registry 和版本迁移待实现 |
 | Security | O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和 API/CLI/Artifact/Tool/Workflow 授权 | O6-P 的外部 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出和长期安全运维延期 |
-| Eval / Governance | FakeModel 模式、Schema/Evidence 门禁、RunEvent 和导出证据 | O7 尚未开始；Golden Dataset、Scorer、Baseline、Receipt、风险分级和质量看板待实现 |
+| Eval / Governance | Golden Dataset、离线 Scorer、Evidence/场景/Fact 指标、Provider usage、成本校准、延迟分位数、本地质量 Baseline 和 Runtime Receipt | 真实 Provider 网络 E2E、账单系统、远程指标库、风险分级、质量告警和质量看板待实现 |
 
 因此，当前项目可以称为“可运行的模块化单体 v1”和“企业级 Runtime 基础版”，不能称为已经完成生产级企业平台。
 

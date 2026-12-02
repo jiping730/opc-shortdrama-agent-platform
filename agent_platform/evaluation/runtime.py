@@ -7,7 +7,9 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..domain import canonical_json, stable_id
+from ..providers import ProviderUsageMetadata
 from ..schemas import Fact, Scene, Shot
+from .calibration import LatencyPercentiles, compute_latency_percentiles
 from .datasets import (
     EvalCase,
     EvalEvidence,
@@ -32,12 +34,21 @@ class EvaluationCostPolicy(BaseModel):
     currency: str = Field(default="USD", min_length=1, max_length=12)
     input_cost_per_1k: float = Field(default=0.0, ge=0)
     output_cost_per_1k: float = Field(default=0.0, ge=0)
+    cache_read_input_cost_per_1k: float = Field(default=0.0, ge=0)
+    cache_creation_input_cost_per_1k: float = Field(default=0.0, ge=0)
+    pricing_version: str = Field(default="unpriced.v1", min_length=1, max_length=120)
+    pricing_source: str = Field(default="none", min_length=1, max_length=80)
 
     @property
     def cost_basis(self) -> str:
         return (
             "configured_estimate"
-            if self.input_cost_per_1k or self.output_cost_per_1k
+            if (
+                self.input_cost_per_1k
+                or self.output_cost_per_1k
+                or self.cache_read_input_cost_per_1k
+                or self.cache_creation_input_cost_per_1k
+            )
             else "no_charge"
         )
 
@@ -52,16 +63,26 @@ class ModelCallMetric(BaseModel):
     operation: str = Field(min_length=1)
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
+    cache_read_input_tokens: int = Field(default=0, ge=0)
+    cache_creation_input_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(ge=0)
+    token_source: str = Field(min_length=1)
     latency_ms: float = Field(ge=0)
     estimated_cost: float = Field(ge=0)
+    pricing_version: str = Field(min_length=1)
     success: bool
     error_code: Optional[str] = None
 
     @model_validator(mode="after")
     def validate_totals(self) -> "ModelCallMetric":
-        if self.total_tokens != self.input_tokens + self.output_tokens:
-            raise ValueError("total_tokens must equal input_tokens plus output_tokens")
+        expected = (
+            self.input_tokens
+            + self.output_tokens
+            + self.cache_read_input_tokens
+            + self.cache_creation_input_tokens
+        )
+        if self.total_tokens != expected:
+            raise ValueError("total_tokens must equal all reported token categories")
         return self
 
 
@@ -165,16 +186,36 @@ class InstrumentedModelProvider:
                 )
             )
             raise
+        usage = self._provider_usage()
+        if usage is None:
+            input_tokens = estimate_tokens(payload)
+            output_tokens = estimate_tokens(result)
+            cache_read_input_tokens = 0
+            cache_creation_input_tokens = 0
+            token_source = self.token_source
+        else:
+            input_tokens = usage.input_tokens
+            output_tokens = usage.output_tokens
+            cache_read_input_tokens = usage.cache_read_input_tokens
+            cache_creation_input_tokens = usage.cache_creation_input_tokens
+            token_source = usage.source
         self.metrics.append(
             self._metric(
                 operation=operation,
                 input_tokens=input_tokens,
-                output_tokens=estimate_tokens(result),
+                output_tokens=output_tokens,
+                cache_read_input_tokens=cache_read_input_tokens,
+                cache_creation_input_tokens=cache_creation_input_tokens,
+                token_source=token_source,
                 latency_ms=(perf_counter() - started) * 1000,
                 success=True,
             )
         )
         return result
+
+    def _provider_usage(self) -> ProviderUsageMetadata | None:
+        usage = getattr(self.last_call_metadata, "usage", None)
+        return usage if isinstance(usage, ProviderUsageMetadata) else None
 
     def _metric(
         self,
@@ -182,25 +223,36 @@ class InstrumentedModelProvider:
         operation: str,
         input_tokens: int,
         output_tokens: int,
+        cache_read_input_tokens: int = 0,
+        cache_creation_input_tokens: int = 0,
+        token_source: str | None = None,
         latency_ms: float,
         success: bool,
         error_code: str | None = None,
     ) -> ModelCallMetric:
-        total_tokens = input_tokens + output_tokens
+        total_tokens = (
+            input_tokens + output_tokens + cache_read_input_tokens + cache_creation_input_tokens
+        )
         estimated_cost = (
             input_tokens * self.cost_policy.input_cost_per_1k / 1000
             + output_tokens * self.cost_policy.output_cost_per_1k / 1000
+            + cache_read_input_tokens * self.cost_policy.cache_read_input_cost_per_1k / 1000
+            + cache_creation_input_tokens * self.cost_policy.cache_creation_input_cost_per_1k / 1000
         )
         return ModelCallMetric(
             call_no=len(self.metrics) + 1,
             operation=operation,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
+            cache_read_input_tokens=cache_read_input_tokens,
+            cache_creation_input_tokens=cache_creation_input_tokens,
             total_tokens=total_tokens,
+            token_source=token_source or self.token_source,
             latency_ms=round(max(0.0, latency_ms), 6),
             estimated_cost=round(estimated_cost, 8),
             success=success,
             error_code=str(error_code) if error_code else None,
+            pricing_version=self.cost_policy.pricing_version,
         )
 
 
@@ -217,10 +269,13 @@ class RuntimeEvaluationMetrics(BaseModel):
     token_source: str
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
+    cache_read_input_tokens: int = Field(default=0, ge=0)
+    cache_creation_input_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(ge=0)
     model_call_count: int = Field(ge=0)
     failed_model_call_count: int = Field(ge=0)
     model_latency_ms: float = Field(ge=0)
+    latency_percentiles: LatencyPercentiles = Field(default_factory=LatencyPercentiles)
     run_duration_ms: float = Field(ge=0)
     attempt_count: int = Field(ge=0)
     retry_count: int = Field(ge=0)
@@ -231,11 +286,19 @@ class RuntimeEvaluationMetrics(BaseModel):
     estimated_cost: float = Field(ge=0)
     currency: str
     cost_basis: str
+    pricing_version: str
+    pricing_source: str
 
     @model_validator(mode="after")
     def validate_totals(self) -> "RuntimeEvaluationMetrics":
-        if self.total_tokens != self.input_tokens + self.output_tokens:
-            raise ValueError("runtime total_tokens must equal input plus output tokens")
+        expected = (
+            self.input_tokens
+            + self.output_tokens
+            + self.cache_read_input_tokens
+            + self.cache_creation_input_tokens
+        )
+        if self.total_tokens != expected:
+            raise ValueError("runtime total_tokens must equal all token categories")
         if self.rejected_scene_count > self.reviewed_scene_count:
             raise ValueError("rejected scenes cannot exceed reviewed scenes")
         return self
@@ -336,19 +399,30 @@ def _build_runtime_metrics(
     rejected_scene_ids = {review.scene_id for review in reviews if review.status == "rejected"}
     input_tokens = sum(item.input_tokens for item in calls)
     output_tokens = sum(item.output_tokens for item in calls)
+    cache_read_input_tokens = sum(item.cache_read_input_tokens for item in calls)
+    cache_creation_input_tokens = sum(item.cache_creation_input_tokens for item in calls)
+    token_sources = {item.token_source for item in calls}
+    token_source = next(iter(token_sources), instrumentation.token_source)
+    if len(token_sources) > 1:
+        token_source = "mixed"
     run_duration_ms = _duration_ms(run.created_at, run.updated_at)
     return RuntimeEvaluationMetrics(
         run_id=run.id,
         run_status=run.status,
         provider_name=instrumentation.name,
         provider_version=instrumentation.version,
-        token_source=instrumentation.token_source,
+        token_source=token_source,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
-        total_tokens=input_tokens + output_tokens,
+        cache_read_input_tokens=cache_read_input_tokens,
+        cache_creation_input_tokens=cache_creation_input_tokens,
+        total_tokens=(
+            input_tokens + output_tokens + cache_read_input_tokens + cache_creation_input_tokens
+        ),
         model_call_count=len(calls),
         failed_model_call_count=sum(not item.success for item in calls),
         model_latency_ms=round(sum(item.latency_ms for item in calls), 6),
+        latency_percentiles=compute_latency_percentiles([item.latency_ms for item in calls]),
         run_duration_ms=run_duration_ms,
         attempt_count=len(attempts),
         retry_count=sum(max(0, int(attempt.attempt_no) - 1) for attempt in attempts),
@@ -363,6 +437,8 @@ def _build_runtime_metrics(
         estimated_cost=round(sum(item.estimated_cost for item in calls), 8),
         currency=instrumentation.cost_policy.currency,
         cost_basis=instrumentation.cost_policy.cost_basis,
+        pricing_version=instrumentation.cost_policy.pricing_version,
+        pricing_source=instrumentation.cost_policy.pricing_source,
     )
 
 

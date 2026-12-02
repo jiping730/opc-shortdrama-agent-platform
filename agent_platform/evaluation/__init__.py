@@ -1,5 +1,21 @@
 """Offline evaluation contracts and versioned golden datasets."""
 
+from .baseline import (
+    BaselineComparison,
+    BaselineLedger,
+    BaselineObservation,
+    BaselineSummary,
+    QualityBaseline,
+    QualityBaselineStore,
+    compare_with_baseline,
+)
+from .calibration import (
+    CostCalibrationReport,
+    CostObservation,
+    LatencyPercentiles,
+    calibrate_cost,
+    compute_latency_percentiles,
+)
 from .datasets import (
     EvalCase,
     EvalEvidence,
@@ -60,4 +76,16 @@ __all__ = [
     "RuntimeEvaluationReceipt",
     "estimate_tokens",
     "evaluate_runtime_run",
+    "CostCalibrationReport",
+    "CostObservation",
+    "LatencyPercentiles",
+    "calibrate_cost",
+    "compute_latency_percentiles",
+    "BaselineComparison",
+    "BaselineLedger",
+    "BaselineObservation",
+    "BaselineSummary",
+    "QualityBaseline",
+    "QualityBaselineStore",
+    "compare_with_baseline",
 ]

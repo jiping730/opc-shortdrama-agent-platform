@@ -736,8 +736,9 @@ O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当�
 5. O5-P 包含生产长期 Worker、长期 Outbox、日志归档、外部通知和跨主机故障运维，因当前没有服务器而延期；
 6. O6-L 的本地身份、Workspace/RBAC、Token、Secret、审计和授权 Contract 已通过 10 项门禁并冻结；默认 `AUTH_ENABLED=false` 仅用于兼容既有离线 CLI；
 7. O6-P 包含 TLS/CSRF、外部 IdP、生产 Secret Manager、脱敏导出、分布式限流和长期安全运维，因当前没有服务器而延期；
-8. O7 尚未开始，下一阶段是本地离线 Eval/质量/成本 Contract，不要求先完成 O5-P 或 O6-P；
-9. 在 O5-P/O6-P/O7 完成前，不能把平台描述为生产级企业平台。
+8. O7-L1～L4 已完成本地/隔离 Eval、质量、成本和 Provider usage Contract，不要求先完成 O5-P 或 O6-P；
+9. O7-L4 不包含真实网络 Provider、供应商账单 API、跨主机长期质量采集或生产 SLO；
+10. 在 O5-P/O6-P 和真实 Provider 生产质量验收完成前，不能把平台描述为生产级企业平台。
 
 真实演练环境清理后，不能把“历史通过证据”误写成“当前环境可立即复现”。重新演练必须使用独立 Compose project、磁盘空间预检和不默认构建的启动方式。
 
