@@ -1,0 +1,124 @@
+{
+  "dataset_id": "shortdrama-fake-runtime-v1",
+  "dataset_version": "1.0.0",
+  "schema_version": "evaluation-dataset.v1",
+  "cases": [
+    {
+      "case_id": "eval-case_a81cdf60a1268dfb",
+      "title": "Fake runtime bilingual fixture",
+      "script_text": "SCENE 1: Studio\n角色：Lina；场景：Studio；道具：Ticket。\n\nSCENE 2: Street\n角色：Mina；场景：Street；道具：Umbrella。\n",
+      "source": {
+        "source_type": "synthetic",
+        "source_id": "fake-runtime-001",
+        "description": "A fully fictional fixture for the local FakeModel and Runtime integration gate."
+      },
+      "versions": {
+        "dataset_version": "1.0.0",
+        "model_version": "fake-v1",
+        "prompt_version": "platform-default-v1",
+        "schema_version": "storyboard.v1",
+        "parser_version": "deterministic.v1",
+        "workflow_version": "script-to-storyboard.1.0.0"
+      },
+      "expected_scenes": [
+        {
+          "scene_id": "eval-scene_a3759630ca1bc1cd",
+          "scene_no": 1,
+          "source_start": 0,
+          "source_end": 44,
+          "source_text": "SCENE 1: Studio\n角色：Lina；场景：Studio；道具：Ticket。",
+          "evidence_ids": ["fake-evidence-studio"]
+        },
+        {
+          "scene_id": "eval-scene_335308e84aa2678b",
+          "scene_no": 2,
+          "source_start": 46,
+          "source_end": 92,
+          "source_text": "SCENE 2: Street\n角色：Mina；场景：Street；道具：Umbrella。",
+          "evidence_ids": ["fake-evidence-street"]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "evidence_id": "fake-evidence-studio",
+          "scene_id": "eval-scene_a3759630ca1bc1cd",
+          "source_start": 0,
+          "source_end": 44,
+          "source_text": "SCENE 1: Studio\n角色：Lina；场景：Studio；道具：Ticket。",
+          "content_hash": "297160880e1719daee01d64cc7f8a15996408deb585bec89368258fcf75f8b76"
+        },
+        {
+          "evidence_id": "fake-evidence-street",
+          "scene_id": "eval-scene_335308e84aa2678b",
+          "source_start": 46,
+          "source_end": 92,
+          "source_text": "SCENE 2: Street\n角色：Mina；场景：Street；道具：Umbrella。",
+          "content_hash": "0c178d4db6fcdfaedd2ad8467fba80cbad48a0dd0e037cbc5d20d5f99ed6bc43"
+        }
+      ],
+      "expected_facts": [
+        {
+          "fact_id": "fake-fact-studio-character",
+          "scene_id": "eval-scene_a3759630ca1bc1cd",
+          "kind": "character",
+          "value": "Lina",
+          "evidence_ids": ["fake-evidence-studio"]
+        },
+        {
+          "fact_id": "fake-fact-studio-location",
+          "scene_id": "eval-scene_a3759630ca1bc1cd",
+          "kind": "location",
+          "value": "Studio",
+          "evidence_ids": ["fake-evidence-studio"]
+        },
+        {
+          "fact_id": "fake-fact-studio-prop",
+          "scene_id": "eval-scene_a3759630ca1bc1cd",
+          "kind": "prop",
+          "value": "Ticket。",
+          "evidence_ids": ["fake-evidence-studio"]
+        },
+        {
+          "fact_id": "fake-fact-street-character",
+          "scene_id": "eval-scene_335308e84aa2678b",
+          "kind": "character",
+          "value": "Mina",
+          "evidence_ids": ["fake-evidence-street"]
+        },
+        {
+          "fact_id": "fake-fact-street-location",
+          "scene_id": "eval-scene_335308e84aa2678b",
+          "kind": "location",
+          "value": "Street",
+          "evidence_ids": ["fake-evidence-street"]
+        },
+        {
+          "fact_id": "fake-fact-street-prop",
+          "scene_id": "eval-scene_335308e84aa2678b",
+          "kind": "prop",
+          "value": "Umbrella。",
+          "evidence_ids": ["fake-evidence-street"]
+        }
+      ],
+      "shot_rules": {
+        "required_fields": [
+          "scene_id",
+          "shot_id",
+          "shot_type",
+          "duration_hint",
+          "location",
+          "characters",
+          "action",
+          "camera",
+          "dialogue_or_voiceover",
+          "visual_intent",
+          "evidence_ids"
+        ],
+        "minimum_shots_per_scene": 1,
+        "evidence_required": true,
+        "allowed_shot_types": ["medium"]
+      },
+      "tags": ["offline", "synthetic", "fake-model", "runtime"]
+    }
+  ]
+}

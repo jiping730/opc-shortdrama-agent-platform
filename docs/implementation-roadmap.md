@@ -568,13 +568,28 @@ O7-L2 的离线入口是 `score_case()` 和 `build_regression_receipt()`。非�
 
 O7-L2 不调用 FakeModel、真实 Provider 或外部服务，也不采集 Token、耗时、成本和人工修改率；这些进入 O7-L3。
 
-### 10.5 O7-L3 及长期完成门槛
+### 10.5 O7-L3 已完成：FakeModel/Runtime 指标闭环
+
+O7-L3 已新增 `agent_platform/evaluation/runtime.py`，通过 `InstrumentedModelProvider` 装饰现有 FakeModel，不改变 WorkflowRuntime 的执行语义。实际离线演练已经完成：创建 Run、执行 FakeModel、进入人工审核、拒绝一个场景、局部返修、重新审核，再将最终 Runtime context 适配到 O7-L2 Scorer。
+
+新增指标和 Receipt：
+
+- `ModelCallMetric`：操作、输入/输出/总 Token、模型调用耗时、成功/失败和成本估算；
+- `RuntimeEvaluationMetrics`：Provider 版本、Run 耗时、Attempt 数、重试数、失败 Attempt 数、审核场景数、拒绝场景数和人工修改率；
+- `RuntimeEvaluationReceipt`：组合 O7-L2 `RegressionReceipt` 与 Runtime 指标，可 JSON round-trip；
+- Runtime Evidence/Scene ID 适配：按原文范围和文本将 Run-scoped ID 映射到 Golden Case ID，不复制或改变持久化 Evidence。
+
+O7-L3 明确不做：真实 Provider、真实 tokenizer、供应商账单、数据库指标持久化、分布式指标后端和长期 Baseline。默认 FakeModel 的成本口径为 `no_charge`；只有调用方显式提供单价才产生 `configured_estimate`。
+
+### 10.6 O7-L4 及长期完成门槛
 
 - 每次模型、Prompt 或 Schema 变更都有可追溯评测报告；
 - 质量指标和 Evidence 规则达到预设阈值；
 - 成本、延迟和重试数据有明确采集来源；
 - 真实模型失败不会破坏 Runtime 的 Attempt、Artifact 和审计语义；
 - 评测数据、报告和导出路径持续通过脱敏与 secret scanning 门禁。
+
+O7-L4 作为服务器和真实 Provider 条件满足后的可选扩展，负责 provider usage 回报、成本校准、延迟分位数、真实模型隔离回归和长期质量 Baseline。
 
 ## 11. R8 更多工作流和管理台产品化
 

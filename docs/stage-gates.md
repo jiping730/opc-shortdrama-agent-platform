@@ -15,7 +15,7 @@
 | O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
-| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1/O7-L2 离线 Contract 已通过；成本、真实模型和长期质量基线延期 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1/O7-L2/O7-L3 本地离线验收通过；真实 Provider、账单成本和长期质量基线延期 |
 | O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
@@ -368,6 +368,43 @@ O7-L2 完成门槛：
 - score 和 Receipt 可 JSON round-trip，重复输入生成相同 candidate fingerprint 和 receipt_id。
 
 O7-L2 已通过后，下一步才是 O7-L3：FakeModel/Runtime 结果适配、成本/延迟/重试指标和真实 Provider 的显式隔离评测。当前仍不得宣称已经完成真实模型质量、成本、降级或生产基线能力。
+
+## O7-L3 当前验收（FakeModel/Runtime 结果与本地指标已通过）
+
+O7-L3 将 O7-L2 Scorer 接入实际的 FakeModel 和 WorkflowRuntime 结果。它只在本地读取已持久化 Run 和审核记录，不新增数据库表、不改变 Runtime 状态机、不调用真实 Provider。
+
+已形成的实现证据：
+
+- `agent_platform/evaluation/runtime.py`：`InstrumentedModelProvider`、`EvaluationCostPolicy`、`RuntimeEvaluationMetrics`、`RuntimeEvaluationReceipt` 和 `evaluate_runtime_run()`；
+- `examples/evaluation/fake_runtime_case.json`：与现有 FakeModel/Runtime 契约匹配的脱敏虚构样例；
+- `tests/gates/test_o7_l3_runtime_metrics_gate.py`：3 项门禁，覆盖实际 Runtime 审核/局部返修、指标采集、确定性 token/cost 统计、失败 Provider 调用和 Receipt round-trip；
+- `agent_platform/evaluation/__init__.py`：公开 L3 评测入口。
+
+指标口径：
+
+- Token：按 UTF-8 字节数 / 4 的确定性估算，字段标记为 `deterministic_char_estimate_v1`，不是远程模型 tokenizer 的真实用量；
+- 耗时：Instrumented Provider 的墙钟模型调用耗时，以及 Run `created_at` 到 `updated_at` 的本地耗时；
+- 成本：按显式 `EvaluationCostPolicy` 单价估算；默认 FakeModel 为 `no_charge`，配置单价后才标记 `configured_estimate`，不代表供应商账单；
+- 重试：按持久化 Attempt 的 `attempt_no > 1` 计数，保留失败/unknown Attempt 计数；
+- 人工修改率：被拒绝的去重场景数 / 已决定审核的去重场景数，拒绝后局部返修仍保留原审核证据。
+
+O7-L3 验收结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o7_l3_runtime_metrics_gate.py -q --basetemp=.pytest-tmp-o7-l3
+3 passed
+
+py -3.9 -m pytest -q --basetemp=.pytest-tmp-o7-all
+127 passed, 5 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+
+py -3.9 -m ruff format --check .
+91 files already formatted
+```
+
+O7-L3 已通过后，下一步为 O7-L4（可选）：真实 Provider 的显式隔离评测、Provider usage 回报接入、成本校准、延迟分位数和长期 Baseline。当前仍不得把 FakeModel 指标或本地成本估算宣称为真实模型生产指标。
 
 ## 阶段 1 当前验收
 

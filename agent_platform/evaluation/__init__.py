@@ -14,6 +14,15 @@ from .datasets import (
     load_dataset,
     serialize_dataset,
 )
+from .runtime import (
+    EvaluationCostPolicy,
+    InstrumentedModelProvider,
+    ModelCallMetric,
+    RuntimeEvaluationMetrics,
+    RuntimeEvaluationReceipt,
+    estimate_tokens,
+    evaluate_runtime_run,
+)
 from .scorer import (
     EvaluationScore,
     EvaluationScoreIssue,
@@ -44,4 +53,11 @@ __all__ = [
     "ScoreThresholds",
     "build_regression_receipt",
     "score_case",
+    "EvaluationCostPolicy",
+    "InstrumentedModelProvider",
+    "ModelCallMetric",
+    "RuntimeEvaluationMetrics",
+    "RuntimeEvaluationReceipt",
+    "estimate_tokens",
+    "evaluate_runtime_run",
 ]
