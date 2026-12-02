@@ -119,6 +119,17 @@ class Repository:
                 session.add(project)
             return project
 
+    def get_project(self, project_id: str) -> ProjectModel | None:
+        with self.db.session() as session:
+            return session.get(ProjectModel, project_id)
+
+    def list_projects(self, *, workspace_id: str | None = None) -> list[ProjectModel]:
+        with self.db.session() as session:
+            stmt = select(ProjectModel).order_by(ProjectModel.created_at)
+            if workspace_id:
+                stmt = stmt.where(ProjectModel.workspace_id == workspace_id)
+            return list(session.execute(stmt).scalars())
+
     def create_script_version(
         self,
         *,

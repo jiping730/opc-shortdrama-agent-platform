@@ -16,7 +16,7 @@
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
 | O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1～O7-L4 本地/隔离验收通过并冻结；真实网络 Provider、供应商账单和生产长期基线延期 |
-| O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
+| O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | O8-L1 本地管理台和交付闭环已通过；Diff、批量审核、更多工作流和生产前端延期 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
 
@@ -462,6 +462,30 @@ passed
 5 个跳过项仍是未配置隔离 PostgreSQL、MinIO 真实服务环境的既有专项；它们不影响 O7-L4 的本地/隔离 Contract，但也不能被解释为真实基础设施已再次验收。
 
 O7-L4 已通过并冻结，冻结记录见 [o7-l4-freeze.md](o7-l4-freeze.md)。允许进入 O8-L1 本地产品化，或在未来服务器条件满足后另行进行真实 Provider/账单/长期质量专项；不允许将本地 Contract 标记为生产级模型质量验收。
+
+## O8-L1 当前验收（本地管理台和交付闭环已通过）
+
+O8-L1 只把已有 `script-to-storyboard` Runtime 做成可操作的本地工作台，不新增工作流、不改变状态机、不接入真实 Provider。页面以项目、剧本、Run、Review、Evidence、Artifact、Error Inbox 和导出为主，不以聊天交互为入口。
+
+已形成的实现证据：
+
+- `agent_platform/dashboard.py`：独立的本地 `OPC Studio` 页面，包含项目首页、剧本 Preview/Confirm、Run Timeline、Run Detail、Review、Evidence、Artifact、Error Inbox 和 Export 操作；
+- `agent_platform/repository.py`：项目只读查询和项目列表；
+- `agent_platform/api.py`：`/api/v1/projects`、`/api/v1/projects/{project_id}` 和 `/api/v1/runs/{run_id}/export/{format}`；
+- `agent_platform/exporter.py`：JSON/CSV/HTML 渲染函数复用同一导出校验；
+- `tests/gates/test_o8_l1_management_gate.py`：管理台表面、项目首页、Preview/Confirm、Run、Review 完成和三种 HTTP 导出门禁；
+- `docs/o8-l1-management.md`：启动命令、用户路径和范围边界。
+
+O8-L1 门禁结果：
+
+```text
+O8-L1 专项：2 passed
+O3/O5 回归 + O8-L1：10 passed
+全量离线：134 passed, 5 skipped
+Ruff / format / compileall：通过
+```
+
+O8-L1 的限制：Evidence 编辑器级高亮、Attempt/Review Diff、批量审核、人物/场景/道具表、第二业务工作流、生产前端部署和跨主机安全运维不属于本阶段。下一步只能进入 O8-L2 设计和门禁，或等待服务器条件满足后验收 O5-P/O6-P；不应借此宣称完整 OPC 产品已经完成。
 
 ## 阶段 1 当前验收
 

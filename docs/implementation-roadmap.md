@@ -593,6 +593,19 @@ O7-L4 的本地/隔离 Contract 已完成。服务器和真实 Provider 条件�
 
 ## 11. R8 更多工作流和管理台产品化
 
+### 11.0 O8-L1 已完成：本地管理台和交付闭环
+
+O8-L1 只完善第一条 `script-to-storyboard` 工作流的本地操作面，不新增工作流和生产部署。已交付：
+
+- `OPC Studio` 项目首页和项目只读汇总；
+- 剧本 Preview/Confirm 和 Run 启动；
+- Run Timeline、Review、Evidence、Artifact、Error Inbox 展示；
+- 待审核场景的 Approve/Reject，拒绝场景的 Retry Scene；
+- 已完成 Run 的 JSON/CSV/HTML HTTP 导出；
+- O8-L1 管理台和导出 Contract 门禁。
+
+O8-L1 不包含 Evidence 编辑器级高亮、Attempt/Review Diff、批量审核、人物/场景/道具表、第二业务工作流、生产前端部署或跨主机安全运维。下一步为 O8-L2 设计和门禁。
+
 ### 11.1 对应能力矩阵
 
 补齐：

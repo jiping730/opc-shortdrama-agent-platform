@@ -30,6 +30,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L2（离线 Scorer 与回归 Receipt）已通过：支持结构化输出校验、Evidence coverage/recall、场景完整率、Fact coverage、质量分、Baseline delta 和确定性回归 Receipt。
 - O7-L3（FakeModel/Runtime 指标闭环）已通过：实际运行结果可接入 Scorer，并采集确定性 Token 估算、模型/Run 耗时、显式单价成本估算、Attempt 重试数和审核人工修改率。
 - O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
+- O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出；Evidence Diff、批量审核、更多工作流和生产前端仍延期。
 
 Runtime v1 已具备：
 
@@ -37,7 +38,7 @@ Runtime v1 已具备：
 - Checkpoint、进程重启恢复、幂等和局部重试；
 - 人工审核暂停、场景级拒绝与修订；
 - SQLite 本地模式、PostgreSQL 配置模式和 Alembic 首迁移；
-- FakeModel 离线演示、REST API、CLI、管理页和 JSON/CSV/HTML 导出；
+- FakeModel 离线演示、REST API、CLI、O8-L1 本地管理台和 JSON/CSV/HTML 导出；
 - `WorkflowAdapter`、`ModelProvider`、`ToolRegistry`、Artifact Store 和本地队列扩展点。
 
 `script-to-shotlist` 仅作为 Runtime 扩展边界的离线测试样例，不属于当前 OPC 第一版公开产品范围。
@@ -56,7 +57,7 @@ Runtime v1 已具备：
 | 模型 | 默认 FakeModel；可选官方 Anthropic SDK Adapter |
 | 工具 | 统一注册、Schema、超时、重试、幂等和审计边界 |
 | 存储 | SQLite / PostgreSQL；本地 Artifact Store；预留 S3/MinIO 接口 |
-| 入口 | FastAPI REST API、CLI、轻量运行管理页 |
+| 入口 | FastAPI REST API、CLI、O8-L1 `OPC Studio` 本地管理台 |
 | 可观测性 | Run/Step/Attempt 时间线、ToolCall、ModelCall、ExternalCall 和 RunEvent |
 | 评测治理 | Golden Dataset、离线 Scorer、Evidence/场景指标、Provider usage、成本校准、延迟分位数和本地质量 Baseline |
 
@@ -150,7 +151,7 @@ py -3.9 -m uvicorn agent_platform.api:app --reload
 
 macOS/Linux 将 `py -3.9` 替换为 `python3` 即可。
 
-打开 <http://localhost:8000/> 可查看轻量运行管理页。该页面以 Run、步骤时间线、Attempt、证据、审核和工件为中心，不是聊天首页。
+打开 <http://localhost:8000/> 可进入 O8-L1 `OPC Studio` 本地管理台。页面以项目、剧本 Preview/Confirm、Run 时间线、Attempt、Evidence、审核、工件、Error Inbox 和导出为中心，不是聊天首页。
 
 ### Docker + PostgreSQL
 
@@ -325,7 +326,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-本次离线全量基线为 `132 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `134 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
 
 也可以使用仓库内的 Makefile：
 
@@ -368,9 +369,10 @@ make run
 - O5-L 的 S3/MinIO、PostgreSQL 进程接管、备份恢复、指标、告警和 OTel 基础演练已经通过一次，证据记录在 [O5 真实演练报告](docs/o5-real-drill-report.md)；O5-P 的生产长期 Worker、长期 Outbox、跨主机故障接管和日志归档因没有服务器而延期；
 - Anthropic Adapter 需要显式安装可选依赖、配置模型和真实凭据；
 - 当前已提供 O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和资源授权；仍未提供生产级 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出、多租户、复杂计费以及 O5-P 生产级多 Worker 故障接管和长期 Outbox 运维。
+- O8-L1 已提供本地 `OPC Studio` 工作台；仍未提供 Evidence 编辑器级高亮、Attempt/Review Diff、批量审核、完整生产资料包、人物/场景/道具表和更多业务工作流。
 - 不实现真实视频、图片或音频生成。
 
-O7-L4 已补齐本地/隔离的 Provider usage、成本校准、延迟分位数和长期质量 Baseline；服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核，最后再决定是否引入分布式部署。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
+O8-L1 已完成本地第一条工作流的操作闭环；下一步是 O8-L2 的 Evidence 高亮、Diff、批量审核和交付资料包，仍不启动第二条工作流。服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
 
 ## 安全与 Git 交付
 

@@ -6,11 +6,12 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 from .config import Settings
+from .dashboard import dashboard_html
 from .domain import ContractViolation, WorkflowStepError
-from .exporter import run_payload
+from .exporter import export_content, run_payload
 from .observability import (
     AlertManager,
     AlertRule,
@@ -181,43 +182,7 @@ def _external_call_error(external_call_id: str, exc: Exception) -> dict[str, Any
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard() -> str:
-    return (
-        "<!doctype html>\n"
-        "<html><head><meta charset='utf-8'>"
-        "<title>Agent Workflow Control Plane</title>\n"
-        "<style>\n"
-        "body { font-family: system-ui; margin: 0; background: #0d1117; color: #e6edf3; }\n"
-        "header { padding: 22px 32px; border-bottom: 1px solid #30363d; }\n"
-        "main { padding: 24px 32px; }\n"
-        "button { background: #238636; color: white; border: 0; border-radius: 6px; "
-        "padding: 8px 12px; cursor: pointer; }\n"
-        "table { width: 100%; border-collapse: collapse; margin-top: 18px; }\n"
-        "td, th { padding: 10px; border-bottom: 1px solid #30363d; text-align: left; }\n"
-        ".muted { color: #8b949e; }\n"
-        ".pill { padding: 3px 8px; border-radius: 999px; background: #21262d; }\n"
-        "</style></head>\n"
-        "<body><header><h1>Agent Workflow Control Plane</h1>\n"
-        "<div class='muted'>Runs · steps · attempts · reviews · evidence · recovery</div>"
-        "</header>\n"
-        "<main><button onclick='loadRuns()'>Refresh runs</button>\n"
-        "<div id='app' class='muted'>Loading…</div></main>\n"
-        "<script>\n"
-        "async function loadRuns() {\n"
-        "  const response = await fetch('/api/v1/runs');\n"
-        "  const data = await response.json();\n"
-        "  let html = '<table><tr><th>Run</th><th>Status</th>' + "
-        "'<th>Current step</th><th>Updated</th></tr>';\n"
-        "  for (const run of data.items) {\n"
-        "    html += `<tr><td><a href='/api/v1/runs/${run.id}' "
-        "style='color:#58a6ff'>${run.id}</a></td>` + "
-        "`<td><span class='pill'>${run.status}</span></td>` + "
-        "`<td>${run.current_step || ''}</td><td>${run.updated_at || ''}</td></tr>`;\n"
-        "  }\n"
-        "  document.getElementById('app').innerHTML = html + '</table>';\n"
-        "}\n"
-        "loadRuns();\n"
-        "</script></body></html>"
-    )
+    return dashboard_html()
 
 
 @app.get("/health")
@@ -432,6 +397,63 @@ def _script_version_payload(script_version: Any) -> dict[str, Any]:
         for scene in runtime.repository.get_scenes(script_version.id)
     ]
     return payload
+
+
+def _script_version_summary(script_version: Any) -> dict[str, Any]:
+    payload = runtime.repository.serialize_model(script_version)
+    payload.pop("content", None)
+    return payload
+
+
+def _project_payload(project_id: str) -> dict[str, Any]:
+    project = runtime.repository.get_project(project_id)
+    if project is None:
+        raise KeyError(project_id)
+    script_versions = runtime.repository.list_script_versions(project_id=project_id)
+    runs = runtime.repository.list_runs(project_id=project_id)
+    return {
+        "project": runtime.repository.serialize_model(project),
+        "script_versions": [_script_version_summary(item) for item in script_versions],
+        "runs": [_run_summary(item) for item in runs],
+        "summary": {
+            "script_version_count": len(script_versions),
+            "run_count": len(runs),
+            "active_run_count": sum(
+                item.status not in {"completed", "failed", "cancelled"} for item in runs
+            ),
+        },
+    }
+
+
+@app.get("/api/v1/projects")
+def list_projects(
+    request: Request, workspace_id: str | None = Query(default=None)
+) -> dict[str, Any]:
+    principal = _principal(request)
+    if principal is not None and workspace_id:
+        _authorize_workspace(request, "project.read", workspace_id)
+    projects = runtime.repository.list_projects(workspace_id=workspace_id)
+    if principal is not None and workspace_id is None:
+        visible = _security().accessible_project_ids(principal, "project.read")
+        projects = [item for item in projects if item.id in visible]
+    items: list[dict[str, Any]] = []
+    for project in projects:
+        item = runtime.repository.serialize_model(project)
+        item["script_version_count"] = len(
+            runtime.repository.list_script_versions(project_id=project.id)
+        )
+        item["run_count"] = len(runtime.repository.list_runs(project_id=project.id))
+        items.append(item)
+    return {"items": items}
+
+
+@app.get("/api/v1/projects/{project_id}")
+def get_project(project_id: str, request: Request) -> dict[str, Any]:
+    _authorize_resource(request, "project.read", "project", project_id)
+    try:
+        return _project_payload(project_id)
+    except KeyError as exc:
+        raise HTTPException(404, "project not found") from exc
 
 
 @app.post("/api/v1/script-previews")
@@ -690,6 +712,24 @@ def run_artifacts(run_id: str, request: Request) -> dict[str, Any]:
             for item in runtime.repository.get_artifacts(run_id)
         ]
     }
+
+
+@app.get("/api/v1/runs/{run_id}/export/{format_name}")
+def export_run(run_id: str, format_name: str, request: Request) -> Response:
+    _authorize_resource(request, "project.export", "run", run_id)
+    try:
+        content, media_type = export_content(runtime.repository, run_id, format_name)
+    except KeyError as exc:
+        raise HTTPException(404, "run not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except WorkflowStepError as exc:
+        raise HTTPException(409, {"code": exc.code.value, "message": str(exc)}) from exc
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="run-{run_id}.{format_name}"'},
+    )
 
 
 @app.get("/api/v1/artifacts/{artifact_id}")

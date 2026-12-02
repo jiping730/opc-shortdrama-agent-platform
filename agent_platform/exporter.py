@@ -63,19 +63,31 @@ def _assert_exportable(repository: Repository, run_id: str) -> None:
 
 
 def write_json(repository: Repository, run_id: str, output: Path) -> Path:
-    _assert_exportable(repository, run_id)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        json.dumps(run_payload(repository, run_id), ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
-    )
+    output.write_text(render_json(repository, run_id), encoding="utf-8")
     return output
 
 
 def write_csv(repository: Repository, run_id: str, output: Path) -> Path:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_csv(repository, run_id), encoding="utf-8")
+    return output
+
+
+def write_html(repository: Repository, run_id: str, output: Path) -> Path:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_html(repository, run_id), encoding="utf-8")
+    return output
+
+
+def render_json(repository: Repository, run_id: str) -> str:
+    _assert_exportable(repository, run_id)
+    return json.dumps(run_payload(repository, run_id), ensure_ascii=False, indent=2, default=str)
+
+
+def render_csv(repository: Repository, run_id: str) -> str:
     _assert_exportable(repository, run_id)
     payload = run_payload(repository, run_id)
-    output.parent.mkdir(parents=True, exist_ok=True)
     stream = io.StringIO()
     writer = csv.writer(stream)
     writer.writerow(["kind", "id", "status", "step", "error_code", "created_at"])
@@ -112,14 +124,12 @@ def write_csv(repository: Repository, run_id: str, output: Path) -> Path:
                 event.get("created_at"),
             ]
         )
-    output.write_text(stream.getvalue(), encoding="utf-8")
-    return output
+    return stream.getvalue()
 
 
-def write_html(repository: Repository, run_id: str, output: Path) -> Path:
+def render_html(repository: Repository, run_id: str) -> str:
     _assert_exportable(repository, run_id)
     payload = run_payload(repository, run_id)
-    output.parent.mkdir(parents=True, exist_ok=True)
     run = payload["run"]
     rows = "".join(
         "<tr>"
@@ -157,5 +167,17 @@ Evidence {len(payload["evidence"])} · Reviews {len(payload["reviews"])} ·
 Events {len(payload["events"])}</p>
 </body>
 </html>"""
-    output.write_text(document, encoding="utf-8")
-    return output
+    return document
+
+
+def export_content(repository: Repository, run_id: str, format_name: str) -> tuple[str, str]:
+    renderers = {
+        "json": (render_json, "application/json"),
+        "csv": (render_csv, "text/csv"),
+        "html": (render_html, "text/html"),
+    }
+    try:
+        renderer, media_type = renderers[format_name]
+    except KeyError as exc:
+        raise ValueError(f"unsupported export format: {format_name}") from exc
+    return renderer(repository, run_id), media_type
