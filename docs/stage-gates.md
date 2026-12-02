@@ -15,7 +15,7 @@
 | O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
-| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1～O7-L4 本地/隔离验收通过；真实网络 Provider、供应商账单和生产长期基线延期 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1～O7-L4 本地/隔离验收通过并冻结；真实网络 Provider、供应商账单和生产长期基线延期 |
 | O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
@@ -461,7 +461,7 @@ passed
 
 5 个跳过项仍是未配置隔离 PostgreSQL、MinIO 真实服务环境的既有专项；它们不影响 O7-L4 的本地/隔离 Contract，但也不能被解释为真实基础设施已再次验收。
 
-O7-L4 已通过，允许进入后续产品化或未来服务器条件满足后的真实 Provider/账单/长期质量专项；不允许将本地 Contract 标记为生产级模型质量验收。
+O7-L4 已通过并冻结，冻结记录见 [o7-l4-freeze.md](o7-l4-freeze.md)。允许进入 O8-L1 本地产品化，或在未来服务器条件满足后另行进行真实 Provider/账单/长期质量专项；不允许将本地 Contract 标记为生产级模型质量验收。
 
 ## 阶段 1 当前验收
 

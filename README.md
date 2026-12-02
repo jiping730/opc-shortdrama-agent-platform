@@ -29,7 +29,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L1（离线评测数据 Contract）已通过：新增脱敏虚构 Golden Case、期望场景/事实/Evidence/Shot 规则、模型/Prompt/Schema/Parser/Workflow 版本、稳定 Case ID、确定性 fingerprint 和可序列化评测 Receipt。
 - O7-L2（离线 Scorer 与回归 Receipt）已通过：支持结构化输出校验、Evidence coverage/recall、场景完整率、Fact coverage、质量分、Baseline delta 和确定性回归 Receipt。
 - O7-L3（FakeModel/Runtime 指标闭环）已通过：实际运行结果可接入 Scorer，并采集确定性 Token 估算、模型/Run 耗时、显式单价成本估算、Attempt 重试数和审核人工修改率。
-- O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收。
+- O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
 
 Runtime v1 已具备：
 
