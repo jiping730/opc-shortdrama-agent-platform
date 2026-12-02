@@ -2,7 +2,7 @@
 
 ## 1. 规划状态
 
-O8-L3 已冻结为本地只读创作资料投影。本文件定义下一条受控工作流的 Contract。L4-0 Contract 和 L4-1 纯 Schema/projector 已实现并通过独立门禁；这不代表 O8-L4 Workflow 已实现，当前仍不修改 Runtime、数据库、API 或管理台。
+O8-L3 已冻结为本地只读创作资料投影。本文件定义下一条受控工作流的 Contract。L4-0 Contract、L4-1 纯 Schema/projector 和 L4-2 共享 WorkflowRuntime 接入已实现并通过独立门禁；这不代表 O8-L4 API/管理台产品面已实现。
 
 当前环境只有本地服务，因此 O8-L4 先做 SQLite/FakeModel 离线 Contract。真实 Provider、真实图片生成、生产 Worker、多人协作和长期质量基线不属于本批次。
 
@@ -134,7 +134,7 @@ POST /api/v1/character-sheet-reviews/{review_id}/reject
 POST /api/v1/character-sheet-runs/{run_id}/retry
 ```
 
-这些接口只有在 Contract、权限、幂等和 E2E 门禁通过后才允许实现。L4-1 不实现这些接口；CLI 和管理台必须另列命令与页面，不得借用 Materials 只读 GET 接口伪装成生成工作流。
+这些接口只有在 Contract、权限、幂等和 E2E 门禁通过后才允许实现。L4-1/L4-2 不实现这些接口；CLI 和管理台必须另列命令与页面，不得借用 Materials 只读 GET 接口伪装成生成工作流。
 
 ## 7. 错误 Contract
 
@@ -226,17 +226,27 @@ L4-1 projector gate 已新增 `tests/gates/test_o8_l4_character_sheet_projector_
 
 Receipt 只能证明本地离线 Contract，不证明真实 Provider 质量、生产性能或多人协作。
 
+### C3～C5：L4-2 Runtime gate（已通过）
+
+`tests/gates/test_o8_l4_runtime_gate.py` 共 `4 passed`，证明：
+
+- 只有 `completed` 且 Artifact/Evidence lineage 完整的 storyboard Run 才能启动 Character Sheet Run；跨项目来源和未完成来源被结构化拒绝；
+- Character Sheet 使用共享 `WorkflowRuntime` 的 Run、Step、Attempt、Artifact、Checkpoint、ReviewTask 和 RunEvent 持久化语义；没有 Character 独立表，也没有第二套状态机；
+- 进程中断可从最近 Checkpoint 恢复，重复提交相同 source Run 可复用已完成 Run 且不新增成功 Attempt；
+- 拒绝一个 `character_id` 只执行 `revise_rejected_characters`，通过角色不重新生成；返修后的 Schema/Evidence/Artifact lineage 仍受校验；
+- L4-2 没有外部 Provider 调用，unknown 外部结果仍沿用共享 Runtime 的禁止盲重试边界。
+
 ## 9. 实施顺序与出口条件
 
 | 步骤 | 工作 | 结果 | 进入下一步条件 |
 | --- | --- | --- | --- |
 | L4-0 | Contract、脱敏 Fixture、错误码和 C0～C2 纯 Contract 测试 | 可审查的输入/输出边界 | 已通过：`3 passed` |
 | L4-1 | Schema/纯函数 Character Sheet projector | 稳定、证据优先的候选构建 | 已通过：projector gate `3 passed`，全量回归 `152 passed, 5 skipped` |
-| L4-2 | WorkflowAdapter/Runtime 接入 | Attempt、Checkpoint、Review 和局部返修 | C3～C5 通过 |
+| L4-2 | WorkflowAdapter/Runtime 接入 | Attempt、Checkpoint、Review 和局部返修 | 已通过：`4 passed`，全量回归 `156 passed, 5 skipped` |
 | L4-3 | API、CLI、管理台只读/审核入口 | 可操作的候选审核流程 | C6 通过 |
 | L4-4 | 脱敏人工演示和 Receipt | 本地可交付工作流证据 | C7 通过后冻结 |
 
-L4-0 和 L4-1 已通过。当前只允许在远程 CI 再次通过后进入 L4-2；尚未创建 `character-sheet` Runtime、数据库表、API、CLI、审核流程或真实 Provider Adapter。
+L4-0～L4-2 已通过本地门禁。当前只允许在 L4-2 远程 CI 再次通过后进入 L4-3；尚未创建独立 Character Sheet API、CLI、管理台、生产审核入口或真实 Provider Adapter。
 
 ## 10. 进入和退出条件
 

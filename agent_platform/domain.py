@@ -53,6 +53,8 @@ class ErrorCode(str, Enum):
     REVIEW_REJECTED = "review_rejected"
     PERSISTENCE_ERROR = "persistence_error"
     UNEXPECTED_ERROR = "unexpected_error"
+    CHARACTER_SHEET_SOURCE_NOT_READY = "character_sheet_source_not_ready"
+    CHARACTER_SHEET_LINEAGE_INVALID = "character_sheet_lineage_invalid"
 
 
 RUN_TRANSITIONS: dict[RunStatus, set[RunStatus]] = {

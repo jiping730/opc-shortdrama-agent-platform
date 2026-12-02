@@ -252,8 +252,10 @@ def _validated_character_facts(
                 "character_sheet_lineage_invalid", f"Fact {fact_id} belongs to another version"
             )
         value = _text(fact, "value", "fact")
-        scene_id = _text(fact, "scene_id", "fact")
-        if scene_id not in scenes_by_id:
+        scene_id = fact.get("scene_id")
+        if scene_id is not None and (
+            not isinstance(scene_id, str) or not scene_id or scene_id not in scenes_by_id
+        ):
             raise _fail(
                 "character_sheet_lineage_invalid", f"Fact {fact_id} belongs to an unknown Scene"
             )
@@ -268,13 +270,19 @@ def _validated_character_facts(
             evidence = evidence_by_id.get(evidence_id)
             if evidence is None:
                 raise _fail("evidence_missing", f"Fact {fact_id} references unknown Evidence")
+            if scene_id is None:
+                scene_id = evidence["scene_id"]
             if evidence["scene_id"] != scene_id:
                 raise _fail("evidence_missing", f"Fact {fact_id} Evidence crosses Scene boundary")
             fact_evidence.append(evidence)
+        if scene_id is None:
+            raise _fail("evidence_missing", f"Fact {fact_id} cannot resolve one Scene")
         normalized_value = _normalize(value)
         if not any(normalized_value in _normalize(item["source_text"]) for item in fact_evidence):
             raise _fail("evidence_missing", f"Fact {fact_id} is not supported by its Evidence")
-        validated.append(fact)
+        normalized_fact = dict(fact)
+        normalized_fact["scene_id"] = scene_id
+        validated.append(normalized_fact)
     if not validated:
         raise _fail("schema_validation_failed", "source contains no character facts")
     return validated

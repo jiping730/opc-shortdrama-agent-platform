@@ -33,7 +33,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
 - O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
 - O8-L3（只读创作资料投影）已通过并冻结：完成 Materials 纯投影、只读 API、O6 `project.read` 授权、OPC Studio 资料页和 Scene 筛选；C0～C7 定向门禁通过（3 passed、3 passed、1 passed、1 passed）。三场景脱敏人工演示和 JSON Receipt 见 [O8-L3 冻结记录](docs/o8-l3-freeze.md) 与 [C7 Receipt](docs/o8-l3-c7-receipt.json)。这只是本地 SQLite/FakeModel Contract，不代表生产验收。
-- O8-L4（`script-to-character-sheet`）已通过 L4-0 Contract 和 L4-1 纯 Schema/projector 门禁：两组测试各 `3 passed`，已实现 Evidence-first 的稳定角色候选投影；尚未实现 Runtime、数据库、API、CLI、审核流程或真实 Provider。边界见 [O8-L4 Contract](docs/o8-l4-character-sheet-contract-and-gates.md)。
+- O8-L4（`script-to-character-sheet`）已通过 L4-0～L4-2 门禁：Contract、纯 Schema/projector 和共享 WorkflowRuntime 接入均已实现；L4-2 C3～C5 为 `4 passed`，全量离线回归为 `156 passed, 5 skipped`。仍未实现独立 API、CLI、管理台、生产审核入口或真实 Provider。边界见 [O8-L4 Contract](docs/o8-l4-character-sheet-contract-and-gates.md)。
 
 Runtime v1 已具备：
 

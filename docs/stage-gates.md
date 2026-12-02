@@ -545,9 +545,16 @@ py -3.9 -m pytest tests/gates/test_o8_l4_character_sheet_projector_gate.py -q
 3 passed
 ```
 
-L4-1 只新增 `agent_platform.character_sheet` 纯模块：Evidence offset、Artifact lineage、NFKC 角色去重、稳定 `character_id`、确定性排序和 `character-sheet.v1` Pydantic Schema。全量离线回归为 `152 passed, 5 skipped`。当前仍不得把它描述为可运行的 Character Sheet Workflow；Runtime、数据库表、API、CLI、审核、恢复、真实 Provider 和人工 Receipt 仍属于 L4-2～L4-4。
+L4-1 只新增 `agent_platform.character_sheet` 纯模块：Evidence offset、Artifact lineage、NFKC 角色去重、稳定 `character_id`、确定性排序和 `character-sheet.v1` Pydantic Schema。L4-2 已将其接入共享 `WorkflowRuntime`，不新增 Character 表或第二套状态机。L4-2 C3～C5 门禁为 `4 passed`，全量离线回归为 `156 passed, 5 skipped`。当前仍未实现独立 API、CLI、管理台、真实 Provider 或人工 Receipt，这些属于 L4-3～L4-4。
 
-边界见 [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)。下一步只有在 L4-1 独立提交及远程 CI 通过后，才可进入 L4-2 WorkflowAdapter/Runtime 接入。
+L4-2 门禁命令：
+
+```text
+py -3.9 -m pytest tests/gates/test_o8_l4_runtime_gate.py -q
+4 passed
+```
+
+边界见 [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)。下一步只有在 L4-2 独立提交及远程 CI 通过后，才可进入 L4-3 API、CLI 和管理台入口。
 
 ## 阶段 1 当前验收
 

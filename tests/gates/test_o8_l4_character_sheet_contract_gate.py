@@ -169,7 +169,7 @@ def test_o8_l4_c0_scope_allows_only_a_pure_character_sheet_projector() -> None:
         not {"agent_platform.runtime", "agent_platform.db", "fastapi", "sqlalchemy"}
         & imported_modules
     )
-    for name in ("api.py", "db.py", "runtime.py", "providers.py", "queue.py"):
+    for name in ("api.py", "db.py", "providers.py", "queue.py"):
         assert "character_sheet" not in (root / "agent_platform" / name).read_text(encoding="utf-8")
 
 

@@ -289,6 +289,175 @@ class WorkflowRuntime:
             return RuntimeResult(run_id, RunStatus.QUEUED.value)
         return self.execute_run(run_id, stop_after_step=stop_after_step)
 
+    def create_character_sheet_run(
+        self,
+        *,
+        project_id: str,
+        source_run_id: str,
+        idempotency_key: str | None = None,
+        stop_after_step: str | None = None,
+        defer_execution: bool = False,
+    ) -> RuntimeResult:
+        """Start a character-sheet Run from a completed storyboard Run.
+
+        This is a workflow-specific input adapter. Execution, persistence,
+        checkpoints, attempts and reviews still use the shared Runtime path.
+        """
+
+        source_run = self.repository.get_run(source_run_id)
+        if source_run is None:
+            raise WorkflowStepError(
+                ErrorCode.CHARACTER_SHEET_LINEAGE_INVALID,
+                "source storyboard Run does not exist",
+            )
+        if source_run.project_id != project_id:
+            raise WorkflowStepError(
+                ErrorCode.CHARACTER_SHEET_LINEAGE_INVALID,
+                "source storyboard Run belongs to another project",
+            )
+        if source_run.status != RunStatus.COMPLETED.value:
+            raise WorkflowStepError(
+                ErrorCode.CHARACTER_SHEET_SOURCE_NOT_READY,
+                "source storyboard Run must be completed",
+            )
+        script_version = self.repository.get_script_version(source_run.script_version_id)
+        if script_version is None:
+            raise WorkflowStepError(
+                ErrorCode.CHARACTER_SHEET_LINEAGE_INVALID,
+                "source storyboard Run has no ScriptVersion",
+            )
+        source = self._character_sheet_source(source_run, script_version)
+        source_validator = getattr(self.adapter, "validate_source", None)
+        if callable(source_validator):
+            source_validator(source)
+        version = self.repository.ensure_defaults(
+            list(self._step_names),
+            workflow_name=self._definition.name,
+            workflow_version=self._definition.version,
+            workflow_description=self._definition.description,
+        )
+        input_hash = content_hash(
+            {
+                "source_run_id": source_run.id,
+                "source_input_hash": source_run.input_hash,
+                "source_script_version_id": script_version.id,
+                "workflow_version_id": version.id,
+            }
+        )
+        existing = self.repository.find_completed_by_fingerprint(project_id, version.id, input_hash)
+        if existing is not None:
+            self._run_adapters[existing.id] = self.adapter
+            self.repository.create_event(
+                existing.id, "run.idempotent_reuse", {"input_hash": input_hash}
+            )
+            return RuntimeResult(existing.id, existing.status)
+        run_id = stable_id("run", project_id, version.id, input_hash, idempotency_key or "default")
+        existing_run = self.repository.get_run(run_id)
+        if existing_run is not None:
+            self._run_adapters[existing_run.id] = self.adapter
+            return RuntimeResult(existing_run.id, existing_run.status)
+        context = {
+            "run_id": run_id,
+            "source_run_id": source_run.id,
+            "project_id": project_id,
+            "script_version_id": script_version.id,
+            "input_hash": input_hash,
+            "revision": 1,
+            "source": source,
+            "character_facts": [],
+            "character_sheet": None,
+            "characters": [],
+            "rejected_character_ids": [],
+            "approved_character_ids": [],
+            "selective_retry_active": False,
+            "step_artifacts": {},
+        }
+        self._run_adapters[run_id] = self.adapter
+        self.repository.create_run(
+            run_id=run_id,
+            project_id=project_id,
+            workflow_version_id=version.id,
+            input_artifact_id=None,
+            input_hash=input_hash,
+            correlation_id=stable_id("corr", run_id),
+            context=context,
+            step_names=self._step_names,
+            script_version_id=script_version.id,
+        )
+        input_artifact = self._create_artifact(
+            run_id=run_id,
+            artifact_type="character_sheet_source",
+            value={
+                "source_run_id": source_run.id,
+                "script_version_id": script_version.id,
+                "source_hash": source["source_hash"],
+                "source_artifact_ids": source["artifact_ids"],
+            },
+            schema_version="character-sheet-source.v1",
+            parents=list(source["artifact_ids"]),
+            metadata={"input_hash": input_hash},
+        )
+        self.repository.update_run(run_id, input_artifact_id=input_artifact.id)
+        self.repository.create_event(
+            run_id,
+            "run.created",
+            {"workflow": self.workflow_definition.name, "version": version.version},
+        )
+        context = self._call_adapter_context_hook(run_id, "start", context)
+        self.repository.create_event(
+            run_id, "workflow.started", {"workflow": self.workflow_definition.name}
+        )
+        self._set_run_status(run_id, RunStatus.QUEUED, reason="created")
+        if defer_execution:
+            return RuntimeResult(run_id, RunStatus.QUEUED.value)
+        return self.execute_run(run_id, stop_after_step=stop_after_step)
+
+    def _character_sheet_source(self, source_run: RunModel, script_version: Any) -> dict[str, Any]:
+        source_context = dict(source_run.context_json or {})
+        step_artifacts = dict(source_context.get("step_artifacts") or {})
+        scene_artifact = step_artifacts.get("split_script")
+        facts_artifact = step_artifacts.get("extract_facts")
+        storyboard_artifact = step_artifacts.get("adopt_result") or step_artifacts.get(
+            "validate_storyboard"
+        )
+        if not all((scene_artifact, facts_artifact, storyboard_artifact)):
+            raise WorkflowStepError(
+                ErrorCode.CHARACTER_SHEET_LINEAGE_INVALID,
+                "source storyboard Run has incomplete adopted Artifact lineage",
+            )
+        artifact_ids = [scene_artifact, facts_artifact, storyboard_artifact]
+        evidence = [
+            {
+                "evidence_id": item.id,
+                "script_version_id": item.script_version_id,
+                "scene_id": item.scene_id,
+                "source_start": item.source_start,
+                "source_end": item.source_end,
+                "source_text": item.source_text,
+            }
+            for item in self.repository.get_evidence(source_run.id)
+        ]
+        facts = []
+        for raw_fact in source_context.get("facts", []):
+            fact = dict(raw_fact)
+            fact["source_artifact_ids"] = [facts_artifact]
+            facts.append(fact)
+        workflow_version = self.repository.get_workflow_version(source_run.workflow_version_id)
+        return {
+            "run_id": source_run.id,
+            "project_id": source_run.project_id,
+            "script_version_id": script_version.id,
+            "workflow_version": workflow_version.version if workflow_version else "1.0.0",
+            "status": source_run.status,
+            "source_text": script_version.content,
+            "source_hash": script_version.content_hash,
+            "artifact_ids": artifact_ids,
+            "artifact_run_ids": {artifact_id: source_run.id for artifact_id in artifact_ids},
+            "scenes": [dict(scene) for scene in source_context.get("scenes", [])],
+            "evidence": evidence,
+            "facts": facts,
+        }
+
     def execute_run(self, run_id: str, *, stop_after_step: str | None = None) -> RuntimeResult:
         run = self._require_run(run_id)
         if run.status in {RunStatus.CANCELLED.value, RunStatus.COMPLETED.value}:
@@ -466,8 +635,10 @@ class WorkflowRuntime:
             self._sync_provider_metadata(run_id, external_call_id, adapter)
             result = self._normalize(adapter.validate(step_name, provider_result))
             previous_step = self._previous_step(step_name)
-            if step_name == "validate_storyboard" and context.get("selective_retry_active"):
-                previous_step = "revise_rejected_scenes"
+            if step_name == self._review_trigger_step_name(run_id) and context.get(
+                "selective_retry_active"
+            ):
+                previous_step = self._revision_step_name(run_id)
             artifact = self._create_artifact(
                 run_id=run_id,
                 artifact_type=step_name,
@@ -507,15 +678,17 @@ class WorkflowRuntime:
             if external_call_id:
                 self.metrics.increment("external_calls.succeeded")
             self._checkpoint(run_id, step_name, context, [artifact.id])
-            if step_name == "wait_for_human_review":
+            if step_name == self._review_step_name(run_id):
                 self._create_reviews_for_context(run_id, context, artifact.id)
                 self._set_step(step.id, StepStatus.WAITING_REVIEW, finished_at=utcnow())
                 self._set_run_status(
                     run_id, RunStatus.WAITING_REVIEW, reason="human_review_required"
                 )
-            elif step_name == "validate_storyboard" and context.get("selective_retry_active"):
+            elif step_name == self._review_trigger_step_name(run_id) and context.get(
+                "selective_retry_active"
+            ):
                 self._create_reviews_for_context(run_id, context, artifact.id)
-                wait_step = self.repository.get_step(run_id, "wait_for_human_review")
+                wait_step = self.repository.get_step(run_id, self._review_step_name(run_id))
                 if wait_step and wait_step.status == StepStatus.SUCCEEDED.value:
                     self._set_step(wait_step.id, StepStatus.WAITING_REVIEW, finished_at=utcnow())
                 self._set_run_status(
@@ -706,11 +879,20 @@ class WorkflowRuntime:
                     ErrorCode.REVIEW_REJECTED, "retry scenes must have rejected review tasks"
                 )
             context = dict(run.context_json or {})
-            context["rejected_scene_ids"] = list(scene_ids)
-            context["revision"] = int(context.get("revision", 1)) + 1
-            context["selective_retry_active"] = True
+            prepare_retry = getattr(self._adapter_for_run(run_id), "prepare_selective_retry", None)
+            if callable(prepare_retry):
+                context = prepare_retry(context, list(scene_ids))
+                if not isinstance(context, dict):
+                    raise TypeError(
+                        "workflow adapter prepare_selective_retry() must return a context"
+                    )
+            else:
+                context["rejected_scene_ids"] = list(scene_ids)
+                context["revision"] = int(context.get("revision", 1)) + 1
+                context["selective_retry_active"] = True
             self.repository.update_run(run_id, context_json=context)
-            revise_step = self.repository.get_step(run_id, "revise_rejected_scenes")
+            revision_step_name = self._revision_step_name(run_id)
+            revise_step = self.repository.get_step(run_id, revision_step_name)
             if revise_step and revise_step.status == StepStatus.SUCCEEDED.value:
                 self.repository.update_step(
                     revise_step.id,
@@ -718,7 +900,7 @@ class WorkflowRuntime:
                     output_artifact_id=None,
                     error_code=None,
                 )
-            wait_step = self.repository.get_step(run_id, "wait_for_human_review")
+            wait_step = self.repository.get_step(run_id, self._review_step_name(run_id))
             if wait_step:
                 if wait_step.status == StepStatus.WAITING_REVIEW.value:
                     self._set_step(
@@ -732,7 +914,7 @@ class WorkflowRuntime:
                         status=StepStatus.SUCCEEDED.value,
                         output_artifact_id=wait_step.output_artifact_id,
                     )
-            validate_step = self.repository.get_step(run_id, "validate_storyboard")
+            validate_step = self.repository.get_step(run_id, self._review_trigger_step_name(run_id))
             if validate_step and validate_step.status == StepStatus.SUCCEEDED.value:
                 self._set_step(validate_step.id, StepStatus.PENDING, output_artifact_id=None)
             self._set_run_status(run_id, RunStatus.QUEUED, reason="selective_scene_retry")
@@ -1032,7 +1214,7 @@ class WorkflowRuntime:
         for step in self.repository.get_steps(run_id):
             if step.status == StepStatus.RUNNING.value:
                 self.repository.update_step(step.id, status=StepStatus.PENDING.value)
-        review_step = self.repository.get_step(run_id, "wait_for_human_review")
+        review_step = self.repository.get_step(run_id, self._review_step_name(run_id))
         if review_step and review_step.status == StepStatus.WAITING_REVIEW.value:
             # A process can stop immediately after the review task and run
             # status are durably written. Recovery must preserve that gate;
@@ -1060,7 +1242,13 @@ class WorkflowRuntime:
         existing_pending_or_approved = {
             (review.scene_id, review.status) for review in self.repository.get_reviews(run_id)
         }
-        for scene_id in [scene["scene_id"] for scene in context.get("scenes", [])]:
+        review_subjects = getattr(self._adapter_for_run(run_id), "review_subjects", None)
+        subjects = (
+            list(review_subjects(context))
+            if callable(review_subjects)
+            else [scene["scene_id"] for scene in context.get("scenes", [])]
+        )
+        for scene_id in subjects:
             if (scene_id, "approved") in existing_pending_or_approved:
                 continue
             if any(
@@ -1082,10 +1270,10 @@ class WorkflowRuntime:
             )
 
     def _finish_review_gate(self, run_id: str) -> None:
-        wait_step = self.repository.get_step(run_id, "wait_for_human_review")
+        wait_step = self.repository.get_step(run_id, self._review_step_name(run_id))
         if wait_step and wait_step.status == StepStatus.WAITING_REVIEW.value:
             self._set_step(wait_step.id, StepStatus.SUCCEEDED, finished_at=utcnow())
-        self.repository.update_run(run_id, current_step="revise_rejected_scenes")
+        self.repository.update_run(run_id, current_step=self._revision_step_name(run_id))
         self._set_run_status(run_id, RunStatus.QUEUED, reason="review_approved")
 
     def _apply_step_result(
@@ -1188,6 +1376,11 @@ class WorkflowRuntime:
         return context
 
     def _step_input_snapshot(self, step_name: str, context: dict[str, Any]) -> dict[str, Any]:
+        snapshot_hook = getattr(
+            self._adapter_for_run(context.get("run_id", "")), "step_input_snapshot", None
+        )
+        if callable(snapshot_hook):
+            return dict(snapshot_hook(step_name, dict(context)))
         keys = {
             "prepare_input": ["script_id", "title", "script_text"],
             "split_script": ["script_id", "script_version_id", "script_text", "confirmed_scenes"],
@@ -1332,8 +1525,18 @@ class WorkflowRuntime:
     def _ordered_steps(
         self, run_id: str, *, selective_retry: bool = False
     ) -> list[StepExecutionModel]:
-        order = {name: index for index, name in enumerate(self._step_names)}
-        if selective_retry and "validate_storyboard" in order and "revise_rejected_scenes" in order:
+        adapter = self._adapter_for_run(run_id)
+        retry_order = getattr(adapter, "selective_retry_order", None)
+        step_names = (
+            tuple(retry_order()) if selective_retry and callable(retry_order) else self._step_names
+        )
+        order = {name: index for index, name in enumerate(step_names)}
+        if (
+            selective_retry
+            and not callable(retry_order)
+            and "validate_storyboard" in order
+            and "revise_rejected_scenes" in order
+        ):
             # The declared workflow order remains stable for a first run. A
             # rejected-scene recovery pass must revise first, then validate the
             # new storyboard before opening the next review gate.
@@ -1369,6 +1572,18 @@ class WorkflowRuntime:
             raise TypeError(f"workflow adapter {hook_name}() must return a context dict")
         self.repository.update_run(run_id, context_json=result)
         return result
+
+    def _review_step_name(self, run_id: str) -> str:
+        hook = getattr(self._adapter_for_run(run_id), "review_step_name", None)
+        return str(hook()) if callable(hook) else "wait_for_human_review"
+
+    def _review_trigger_step_name(self, run_id: str) -> str:
+        hook = getattr(self._adapter_for_run(run_id), "review_trigger_step_name", None)
+        return str(hook()) if callable(hook) else "validate_storyboard"
+
+    def _revision_step_name(self, run_id: str) -> str:
+        hook = getattr(self._adapter_for_run(run_id), "revision_step_name", None)
+        return str(hook()) if callable(hook) else "revise_rejected_scenes"
 
     def _adapter_for_run(self, run_id: str) -> WorkflowAdapter:
         adapter = self._run_adapters.get(run_id)
