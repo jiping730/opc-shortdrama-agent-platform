@@ -1,0 +1,19 @@
+groups:
+  - name: agent-workflow-platform
+    rules:
+      - alert: AgentWorkflowUnknownExternalResult
+        expr: agent_workflow_external_calls_unknown_total > 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: External call requires reconciliation
+          description: A provider call has an unknown result and must not be retried blindly.
+      - alert: AgentWorkflowStepFailures
+        expr: agent_workflow_steps_failed_total >= 5
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: Step failure threshold exceeded
+          description: The runtime has observed at least five failed steps.
