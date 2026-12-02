@@ -534,16 +534,20 @@ O8-L3 不直接进入第二条 Workflow。L3-1 已实现“只读创作资料投
 
 O8-L3 定向门禁结果为 `8 passed`（C0～C2: 3、C3～C5: 3、C6: 1、C7: 1）。该结果仅证明本地 SQLite/FakeModel Contract；真实 Provider、生产前端、多人协作、长期运行和 O5-P/O6-P 仍延期。冻结后如需资料编辑、独立资产持久化、导出字段或第二条 Workflow，必须另立 Contract 和阶段门禁。
 
-### O8-L4 下一阶段入口（`script-to-character-sheet` Contract 已建立）
+### O8-L4 当前进度（`script-to-character-sheet`）
 
-O8-L4 只定义下一条受控工作流的 Contract，不代表 Character Sheet 已实现。当前 L4-0 C0～C2 纯 Contract 测试已通过：
+O8-L4 已完成 L4-0 Contract 和 L4-1 纯 Schema/projector。当前两组离线门禁均已通过：
 
 ```text
 py -3.9 -m pytest tests/gates/test_o8_l4_character_sheet_contract_gate.py -q
 3 passed
+py -3.9 -m pytest tests/gates/test_o8_l4_character_sheet_projector_gate.py -q
+3 passed
 ```
 
-边界见 [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)。下一步只允许实现 L4-1 的 Schema/纯函数投影；在 L4-1～L4-4 逐阶段通过前，不得添加 Character Sheet Runtime、数据库表、API、CLI 或真实 Provider。
+L4-1 只新增 `agent_platform.character_sheet` 纯模块：Evidence offset、Artifact lineage、NFKC 角色去重、稳定 `character_id`、确定性排序和 `character-sheet.v1` Pydantic Schema。全量离线回归为 `152 passed, 5 skipped`。当前仍不得把它描述为可运行的 Character Sheet Workflow；Runtime、数据库表、API、CLI、审核、恢复、真实 Provider 和人工 Receipt 仍属于 L4-2～L4-4。
+
+边界见 [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)。下一步只有在 L4-1 独立提交及远程 CI 通过后，才可进入 L4-2 WorkflowAdapter/Runtime 接入。
 
 ## 阶段 1 当前验收
 

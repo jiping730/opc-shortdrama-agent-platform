@@ -41,6 +41,6 @@
 - [o8-l2-freeze.md](o8-l2-freeze.md)：O8-L2 本地人工演示证据、资料包 hash 核对和冻结边界。
 - [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、C0～C7 门禁和冻结边界。
 - [o8-l3-freeze.md](o8-l3-freeze.md)：O8-L3 三场景脱敏人工演示和本地冻结证据。
-- [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)：下一条 `script-to-character-sheet` 工作流的 Contract 和 C0～C7 门禁（仅规划，未实现）。
+- [o8-l4-character-sheet-contract-and-gates.md](o8-l4-character-sheet-contract-and-gates.md)：`script-to-character-sheet` 的 Contract、L4-0/L4-1 门禁和后续 C3～C7 边界（当前仅纯 Schema/projector 已实现）。
 
 文档中的“已支持”必须对应代码、测试或可运行验收；“延期”不作为当前版本能力对外承诺。当前 O0 公开发布基线已通过，O1/O2/O3/O4 已通过 SQLite/离线最小门禁，O5-L 已通过本地/隔离真实演练并冻结，O6-L 已通过本地身份、权限和安全 Contract 并冻结，O8-L3 已通过 C0～C7 并冻结为本地只读投影；O5-P/O6-P 的生产长期运行和生产安全能力因当前没有服务器而延期。

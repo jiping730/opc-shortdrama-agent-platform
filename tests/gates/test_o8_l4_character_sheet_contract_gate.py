@@ -149,14 +149,28 @@ def _validate_lineage(source: dict[str, Any], payload: CharacterSheetContract) -
             )
 
 
-def test_o8_l4_c0_scope_has_no_production_character_sheet_surface() -> None:
+def test_o8_l4_c0_scope_allows_only_a_pure_character_sheet_projector() -> None:
+    import ast
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
-    source_files = list((root / "agent_platform").rglob("*.py"))
-    source = "\n".join(path.read_text(encoding="utf-8") for path in source_files)
-    assert "character-sheet" not in source
-    assert "character_sheet" not in source
+    projector = root / "agent_platform" / "character_sheet.py"
+    tree = ast.parse(projector.read_text(encoding="utf-8"))
+    imported_modules = {
+        node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module
+    }
+    imported_modules.update(
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    )
+    assert (
+        not {"agent_platform.runtime", "agent_platform.db", "fastapi", "sqlalchemy"}
+        & imported_modules
+    )
+    for name in ("api.py", "db.py", "runtime.py", "providers.py", "queue.py"):
+        assert "character_sheet" not in (root / "agent_platform" / name).read_text(encoding="utf-8")
 
 
 def test_o8_l4_c1_schema_and_stable_ids_are_deterministic() -> None:
