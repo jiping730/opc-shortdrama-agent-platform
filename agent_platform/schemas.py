@@ -275,6 +275,19 @@ class ReviewDecisionRequest(BaseModel):
     comment: str = ""
 
 
+class BatchReviewDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    review_id: str = Field(min_length=1)
+    decision: Literal["approve", "reject"]
+    comment: str = ""
+
+
+class BatchReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reviewer: str = Field(min_length=1)
+    decisions: List[BatchReviewDecision] = Field(min_length=1)
+
+
 class RunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     run_id: str

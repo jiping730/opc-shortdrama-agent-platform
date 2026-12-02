@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .domain import ContractViolation, WorkflowStepError
-from .exporter import run_payload, write_csv, write_html, write_json
+from .exporter import run_payload, write_csv, write_delivery_package, write_html, write_json
 from .runtime import WorkflowRuntime
 from .schemas import SceneBoundaryPatch
 from .security import AuthorizationDenied, Principal
@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     export = sub.add_parser("export")
     export_sub = export.add_subparsers(dest="action", required=True)
-    for name in ["json", "csv", "html"]:
+    for name in ["json", "csv", "html", "package"]:
         cmd = export_sub.add_parser(name)
         cmd.add_argument("--run-id", required=True)
         cmd.add_argument("--output", required=True, type=Path)
@@ -492,8 +492,10 @@ def main(argv: list[str] | None = None) -> int:
                 output = write_json(runtime.repository, args.run_id, args.output)
             elif args.action == "csv":
                 output = write_csv(runtime.repository, args.run_id, args.output)
-            else:
+            elif args.action == "html":
                 output = write_html(runtime.repository, args.run_id, args.output)
+            else:
+                output = write_delivery_package(runtime.repository, args.run_id, args.output)
             _emit({"status": "succeeded", "output": str(output)}, as_json)
             return 0
     except WorkflowStepError as exc:

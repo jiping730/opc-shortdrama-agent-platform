@@ -606,6 +606,20 @@ O8-L1 只完善第一条 `script-to-storyboard` 工作流的本地操作面，�
 
 O8-L1 不包含 Evidence 编辑器级高亮、Attempt/Review Diff、批量审核、人物/场景/道具表、第二业务工作流、生产前端部署或跨主机安全运维。下一步为 O8-L2 设计和门禁。
 
+### 11.0.1 O8-L2 已完成：Evidence、Diff、批量审核和交付资料包
+
+O8-L2 仍只面向本地 `script-to-storyboard`，不改变 Runtime 状态机和数据库模型。已交付：
+
+- `GET /api/v1/runs/{run_id}/source`，返回受控原文、Scene、Evidence range 和高亮投影；
+- Attempt input snapshot 与输出 Artifact 的结构化 JSON Diff；
+- 按 Scene 聚合的 Review 历史、Artifact lineage 和修订 Diff；
+- Run 内 pending Review 的批量 Approve/Reject，逐项返回并保留独立审计事件；
+- 完成 Run 的内存 ZIP 交付资料包，含 source、script version、scenes、storyboard、evidence、reviews、attempts、events、Storyboard CSV/HTML 和哈希 Manifest；
+- 管理台 Evidence 高亮、Diff 控件、批量审核和资料包下载；
+- CLI `export package` 和 O8-L2 专项门禁。
+
+O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出治理、分页/流式大文件、人物/场景/道具资料表和第二业务工作流。这些能力必须在 O8-L3 或生产专项中分别定义 Contract，不得由 O8-L2 的本地实现代替。
+
 ### 11.1 对应能力矩阵
 
 补齐：

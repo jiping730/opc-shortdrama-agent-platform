@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import html
 import io
 import json
 from pathlib import Path
 from typing import Any
+from zipfile import ZIP_DEFLATED, ZipFile
 
-from .domain import ErrorCode, WorkflowStepError
+from .domain import ErrorCode, WorkflowStepError, utcnow
 from .repository import Repository
 
 
@@ -181,3 +183,158 @@ def export_content(repository: Repository, run_id: str, format_name: str) -> tup
     except KeyError as exc:
         raise ValueError(f"unsupported export format: {format_name}") from exc
     return renderer(repository, run_id), media_type
+
+
+def _json_bytes(value: Any) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, indent=2, default=str) + "\n").encode("utf-8")
+
+
+def _storyboard(repository: Repository, run_id: str) -> dict[str, Any]:
+    run = repository.get_run(run_id)
+    if run is None:
+        raise KeyError(run_id)
+    storyboard = dict((run.context_json or {}).get("storyboard") or {})
+    if not storyboard:
+        raise WorkflowStepError(
+            ErrorCode.INVALID_INPUT, "completed run does not contain a storyboard result"
+        )
+    return storyboard
+
+
+def render_storyboard_csv(storyboard: dict[str, Any]) -> str:
+    stream = io.StringIO()
+    writer = csv.writer(stream)
+    writer.writerow(
+        [
+            "scene_id",
+            "shot_id",
+            "shot_type",
+            "duration_hint",
+            "location",
+            "characters",
+            "action",
+            "camera",
+            "dialogue_or_voiceover",
+            "visual_intent",
+            "evidence_ids",
+        ]
+    )
+    for shot in storyboard.get("shots", []):
+        writer.writerow(
+            [
+                shot.get("scene_id", ""),
+                shot.get("shot_id", ""),
+                shot.get("shot_type", ""),
+                shot.get("duration_hint", ""),
+                shot.get("location", ""),
+                ", ".join(shot.get("characters", [])),
+                shot.get("action", ""),
+                shot.get("camera", ""),
+                shot.get("dialogue_or_voiceover", ""),
+                shot.get("visual_intent", ""),
+                ", ".join(shot.get("evidence_ids", [])),
+            ]
+        )
+    return stream.getvalue()
+
+
+def render_storyboard_html(storyboard: dict[str, Any], run_id: str) -> str:
+    headers = [
+        "Scene",
+        "Shot",
+        "Type",
+        "Duration",
+        "Location",
+        "Characters",
+        "Action",
+        "Camera",
+        "Dialogue / Voiceover",
+        "Visual intent",
+        "Evidence",
+    ]
+    rows = []
+    for shot in storyboard.get("shots", []):
+        values = [
+            shot.get("scene_id", ""),
+            shot.get("shot_id", ""),
+            shot.get("shot_type", ""),
+            shot.get("duration_hint", ""),
+            shot.get("location", ""),
+            ", ".join(shot.get("characters", [])),
+            shot.get("action", ""),
+            shot.get("camera", ""),
+            shot.get("dialogue_or_voiceover", ""),
+            shot.get("visual_intent", ""),
+            ", ".join(shot.get("evidence_ids", [])),
+        ]
+        rows.append(
+            "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in values) + "</tr>"
+        )
+    header_html = "".join(f"<th>{html.escape(header)}</th>" for header in headers)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Storyboard {html.escape(run_id)}</title>
+<style>body {{ font: 14px system-ui; margin: 2rem; }} table {{ border-collapse: collapse;
+width: 100%; }}
+td, th {{ border: 1px solid #c8ccd1; padding: .45rem; text-align: left; vertical-align: top; }}
+th {{ background: #f1f3f5; }}</style></head>
+<body><h1>Storyboard {html.escape(run_id)}</h1>
+<p>Revision {html.escape(str(storyboard.get("revision", "")))} ·
+{len(storyboard.get("shots", []))} shots</p>
+<table><thead><tr>{header_html}</tr></thead><tbody>{"".join(rows)}</tbody></table>
+</body></html>"""
+
+
+def render_delivery_package(repository: Repository, run_id: str) -> bytes:
+    """Build a self-contained, hash-manifested delivery package in memory."""
+
+    _assert_exportable(repository, run_id)
+    run = repository.get_run(run_id)
+    if run is None:
+        raise KeyError(run_id)
+    script_version = repository.get_script_version(run.script_version_id)
+    if script_version is None:
+        raise WorkflowStepError(ErrorCode.INVALID_INPUT, "run script version is unavailable")
+    scenes = repository.get_scenes(script_version.id)
+    storyboard = _storyboard(repository, run_id)
+    payload = run_payload(repository, run_id)
+    files: dict[str, bytes] = {
+        "source.txt": script_version.content.encode("utf-8"),
+        "script-version.json": _json_bytes(repository.serialize_model(script_version)),
+        "scenes.json": _json_bytes([repository.serialize_model(scene) for scene in scenes]),
+        "storyboard.json": _json_bytes(storyboard),
+        "evidence.json": _json_bytes(payload["evidence"]),
+        "reviews.json": _json_bytes(payload["reviews"]),
+        "attempts.json": _json_bytes(payload["attempts"]),
+        "events.json": _json_bytes(payload["events"]),
+        "storyboard.csv": render_storyboard_csv(storyboard).encode("utf-8"),
+        "storyboard.html": render_storyboard_html(storyboard, run_id).encode("utf-8"),
+    }
+    manifest = {
+        "manifest_version": "delivery-package.v1",
+        "run_id": run.id,
+        "project_id": run.project_id,
+        "workflow_version": run.workflow_version_id,
+        "input_hash": run.input_hash,
+        "generated_at": utcnow().isoformat(),
+        "files": [
+            {
+                "path": path,
+                "content_hash": hashlib.sha256(files[path]).hexdigest(),
+                "size": len(files[path]),
+            }
+            for path in sorted(files)
+        ],
+    }
+    output = io.BytesIO()
+    with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("manifest.json", _json_bytes(manifest))
+        for path in sorted(files):
+            archive.writestr(path, files[path])
+    return output.getvalue()
+
+
+def write_delivery_package(repository: Repository, run_id: str, output: Path) -> Path:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(render_delivery_package(repository, run_id))
+    return output

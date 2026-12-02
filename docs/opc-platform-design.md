@@ -725,7 +725,7 @@ ReviewTask、意见、审批人和版本进入持久化模型，不只写在前�
 
 外部调用结果不明确时暂停并对账，不以重试换取表面成功率。
 
-## 19. 当前冻结状态（O5-L / O5-P / O6-L / O6-P / O7-L4 / O8-L1）
+## 19. 当前冻结状态（O5-L / O5-P / O6-L / O6-P / O7-L4 / O8-L1 / O8-L2）
 
 O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当前实现应按以下口径理解：
 
@@ -739,7 +739,8 @@ O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当�
 8. O7-L1～L4 已完成本地/隔离 Eval、质量、成本和 Provider usage Contract，不要求先完成 O5-P 或 O6-P；
 9. O7-L4 不包含真实网络 Provider、供应商账单 API、跨主机长期质量采集或生产 SLO；
 10. 在 O5-P/O6-P 和真实 Provider 生产质量验收完成前，不能把平台描述为生产级企业平台。
-11. O8-L1 已完成本地 `OPC Studio`、项目读模型、Run/Review/Evidence/Artifact/Error Inbox 展示和 JSON/CSV/HTML HTTP 导出；Evidence Diff、批量审核、完整资料包、更多工作流和生产前端仍未完成。
+11. O8-L1 已完成本地 `OPC Studio`、项目读模型、Run/Review/Evidence/Artifact/Error Inbox 展示和 JSON/CSV/HTML HTTP 导出；
+12. O8-L2 已完成 Evidence 原文高亮、Attempt/Review Diff、Run 内批量审核和带哈希 Manifest 的本地 ZIP 资料包；更多工作流、多人会签、生产对象存储和生产前端仍未完成。
 
 真实演练环境清理后，不能把“历史通过证据”误写成“当前环境可立即复现”。重新演练必须使用独立 Compose project、磁盘空间预检和不默认构建的启动方式。
 

@@ -121,6 +121,9 @@ _DASHBOARD_HTML = r"""<!doctype html>
     .timeline-item { padding: 10px 12px; border-left: 3px solid var(--line); background: #10182a; }
     .timeline-item.good { border-left-color: var(--good); }
     .timeline-item.bad { border-left-color: var(--bad); }
+    .source-view { max-height: 360px; overflow: auto; padding: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.8; background: #0c1426; border: 1px solid var(--line); border-radius: 8px; }
+    .source-view mark { color: #111827; background: #f4c95d; border-radius: 3px; padding: 1px 2px; }
+    .diff-panel { min-height: 40px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #0c1426; }
     pre { max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
     .empty { padding: 22px; border: 1px dashed var(--line); color: var(--muted); text-align: center; }
     .toast { position: fixed; right: 20px; bottom: 20px; max-width: 420px; padding: 12px 14px; border-radius: 8px; background: #28395c; box-shadow: 0 8px 28px #0008; }
@@ -390,22 +393,30 @@ _DASHBOARD_HTML = r"""<!doctype html>
         <div class="timeline">${steps.map((step) => `<div class="timeline-item ${step.status === 'succeeded' ? 'good' : step.status === 'failed' ? 'bad' : ''}"><strong>${escapeHtml(step.step_name)}</strong> ${statusPill(step.status)}<div class="hint">Attempt ${step.current_attempt || 0} · ${escapeHtml(step.started_at || '')} → ${escapeHtml(step.finished_at || '')}</div>${step.error_code ? `<div class="error">${escapeHtml(step.error_code)}</div>` : ''}</div>`).join('') || '<div class="empty">No steps.</div>'}</div>
         <h3>Reviews</h3>
         ${reviews.length ? `<div class="scroll"><table><thead><tr><th>Scene</th><th>Status</th><th>Comment</th><th>Action</th></tr></thead><tbody>
-          ${reviews.map((review) => `<tr><td>${escapeHtml(review.scene_id)}</td><td>${statusPill(review.status)}</td><td>${escapeHtml(review.comment || '')}</td><td>${review.status === 'pending' ? `<button data-review-id="${escapeHtml(review.id)}" data-decision="approve" class="good">Approve</button> <button data-review-id="${escapeHtml(review.id)}" data-decision="reject" class="danger">Reject</button>` : review.status === 'rejected' ? `<button data-retry-scene="${escapeHtml(review.scene_id)}" class="primary">Retry Scene</button>` : ''}</td></tr>`).join('')}
-        </tbody></table></div>` : '<div class="empty">No reviews.</div>'}
+          ${reviews.map((review) => `<tr><td>${review.status === 'pending' ? `<input type="checkbox" data-review-checkbox="${escapeHtml(review.id)}" aria-label="Select review ${escapeHtml(review.scene_id)}">` : ''} ${escapeHtml(review.scene_id)}</td><td>${statusPill(review.status)}</td><td>${escapeHtml(review.comment || '')}</td><td>${review.status === 'pending' ? `<button data-review-id="${escapeHtml(review.id)}" data-decision="approve" class="good">Approve</button> <button data-review-id="${escapeHtml(review.id)}" data-decision="reject" class="danger">Reject</button>` : review.status === 'rejected' ? `<button data-retry-scene="${escapeHtml(review.scene_id)}" class="primary">Retry Scene</button>` : ''}</td></tr>`).join('')}
+        </tbody></table></div><div class="button-row"><button data-batch-review="approve" class="good">Approve Selected</button><button data-batch-review="reject" class="danger">Reject Selected</button><button data-review-diff class="primary">Review Diff</button></div>` : '<div class="empty">No reviews.</div>'}
         <h3>Evidence</h3>
         ${evidence.length ? `<div class="scroll"><table><thead><tr><th>Evidence</th><th>Scene</th><th>Range</th><th>Source text</th></tr></thead><tbody>${evidence.map((item) => `<tr><td><code>${escapeHtml(item.id || item.evidence_id)}</code></td><td>${escapeHtml(item.scene_id)}</td><td>${item.source_start}–${item.source_end}</td><td>${escapeHtml(item.source_text)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No evidence.</div>'}
+        <h3>Evidence Highlight</h3>
+        <div id="evidence-highlight" class="source-view">Loading source evidence…</div>
         <h3>Artifacts and Exports</h3>
-        <div class="button-row"><button data-export="json">JSON</button><button data-export="csv">CSV</button><button data-export="html">HTML</button></div>
+        <div class="button-row"><button data-export="json">JSON</button><button data-export="csv">CSV</button><button data-export="html">HTML</button><button data-delivery-package class="primary">Download Delivery Package</button></div>
         ${artifacts.length ? `<div class="scroll"><table><thead><tr><th>Artifact</th><th>Type</th><th>Hash</th><th>Created</th></tr></thead><tbody>${artifacts.map((item) => `<tr><td><a target="_blank" href="/api/v1/artifacts/${encodeURIComponent(item.id)}">${escapeHtml(item.id)}</a></td><td>${escapeHtml(item.artifact_type)}</td><td><code>${escapeHtml(item.content_hash)}</code></td><td>${escapeHtml(item.created_at || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No artifacts.</div>'}
         <h3>Attempts</h3>
-        ${attempts.length ? `<div class="scroll"><table><thead><tr><th>Step</th><th>Attempt</th><th>Status</th><th>Error</th></tr></thead><tbody>${attempts.map((item) => `<tr><td>${escapeHtml(item.step_id)}</td><td>${item.attempt_no}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(item.error_type || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No attempts.</div>'}
+        ${attempts.length ? `<div class="scroll"><table><thead><tr><th>Step</th><th>Attempt</th><th>Status</th><th>Error</th></tr></thead><tbody>${attempts.map((item) => `<tr><td>${escapeHtml(item.step_id)}</td><td>${item.attempt_no}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(item.error_type || '')}</td></tr>`).join('')}</tbody></table></div><div class="grid two"><label>Attempt left<select id="attempt-left">${attempts.map((item, index) => `<option value="${escapeHtml(item.id)}" ${index === 0 ? 'selected' : ''}>${escapeHtml(item.step_id)} #${item.attempt_no}</option>`).join('')}</select></label><label>Attempt right<select id="attempt-right">${attempts.map((item, index) => `<option value="${escapeHtml(item.id)}" ${index === attempts.length - 1 ? 'selected' : ''}>${escapeHtml(item.step_id)} #${item.attempt_no}</option>`).join('')}</select></label></div><div class="button-row"><button data-attempt-diff class="primary">Compare Attempts</button></div><div id="attempt-diff" class="diff-panel">Choose two attempts to view their input and output Diff.</div>` : '<div class="empty">No attempts.</div>'}
+        <div id="review-diff" class="diff-panel">Review Diff will appear here.</div>
         <h3>Run Events</h3>
         <div class="timeline">${events.slice(-30).reverse().map((event) => `<div class="timeline-item"><strong>#${event.sequence} ${escapeHtml(event.event_type)}</strong><div class="hint">${escapeHtml(event.created_at || '')} · ${escapeHtml(event.step_name || '')}</div></div>`).join('') || '<div class="empty">No events.</div>'}</div>`;
       document.querySelectorAll('[data-run-action]').forEach((button) => button.addEventListener('click', () => runAction(button.dataset.runAction)));
       document.querySelectorAll('[data-review-id]').forEach((button) => button.addEventListener('click', () => decideReview(button.dataset.reviewId, button.dataset.decision)));
+      document.querySelectorAll('[data-batch-review]').forEach((button) => button.addEventListener('click', () => batchReview(button.dataset.batchReview)));
+      document.querySelectorAll('[data-attempt-diff]').forEach((button) => button.addEventListener('click', showAttemptDiff));
+      document.querySelectorAll('[data-review-diff]').forEach((button) => button.addEventListener('click', showReviewDiff));
       document.querySelectorAll('[data-retry-scene]').forEach((button) => button.addEventListener('click', () => retryScene(button.dataset.retryScene)));
       document.querySelectorAll('[data-export]').forEach((button) => button.addEventListener('click', () => window.open(`/api/v1/runs/${encodeURIComponent(state.runId)}/export/${button.dataset.export}`, '_blank')));
+      document.querySelectorAll('[data-delivery-package]').forEach((button) => button.addEventListener('click', () => window.open(`/api/v1/runs/${encodeURIComponent(state.runId)}/delivery-package`, '_blank')));
       document.querySelectorAll('[data-view="runs"]').forEach((button) => button.addEventListener('click', () => { setView('runs'); loadRuns(); }));
+      loadEvidenceHighlight();
     }
 
     async function openRun(runId) {
@@ -434,6 +445,58 @@ _DASHBOARD_HTML = r"""<!doctype html>
         await openRun(state.runId);
         await loadProjects();
         showNotice(`Review ${decision} recorded.`);
+      } catch (error) { showNotice(error.message, true); }
+    }
+
+    async function batchReview(decision) {
+      const selected = [...document.querySelectorAll('[data-review-checkbox]:checked')].map((node) => node.dataset.reviewCheckbox);
+      if (!selected.length) { showNotice('Select at least one pending review.', true); return; }
+      const comment = window.prompt(`Batch ${decision} comment`, '') || '';
+      try {
+        await api(`/api/v1/runs/${encodeURIComponent(state.runId)}/reviews/batch`, {
+          method: 'POST',
+          body: JSON.stringify({ reviewer: 'local-operator', decisions: selected.map((review_id) => ({ review_id, decision, comment })) }),
+        });
+        await openRun(state.runId);
+        showNotice(`Batch ${decision} recorded for ${selected.length} review(s).`);
+      } catch (error) { showNotice(error.message, true); }
+    }
+
+    function renderEvidenceSource(source, highlights) {
+      let cursor = 0;
+      const pieces = [];
+      [...highlights].sort((a, b) => a.source_start - b.source_start).forEach((item) => {
+        if (item.source_start < cursor) return;
+        pieces.push(escapeHtml(source.slice(cursor, item.source_start)));
+        pieces.push(`<mark id="evidence-${escapeHtml(item.evidence_id)}" title="${escapeHtml(item.label)}">${escapeHtml(source.slice(item.source_start, item.source_end))}</mark>`);
+        cursor = item.source_end;
+      });
+      pieces.push(escapeHtml(source.slice(cursor)));
+      return pieces.join('');
+    }
+
+    async function loadEvidenceHighlight() {
+      try {
+        const data = await api(`/api/v1/runs/${encodeURIComponent(state.runId)}/source`);
+        const node = document.getElementById('evidence-highlight');
+        if (node) node.innerHTML = renderEvidenceSource(data.source, data.highlights || []);
+      } catch (error) { showNotice(error.message, true); }
+    }
+
+    async function showAttemptDiff() {
+      const left = document.getElementById('attempt-left')?.value;
+      const right = document.getElementById('attempt-right')?.value;
+      if (!left || !right) return;
+      try {
+        const data = await api(`/api/v1/runs/${encodeURIComponent(state.runId)}/attempt-diff?left_attempt_id=${encodeURIComponent(left)}&right_attempt_id=${encodeURIComponent(right)}`);
+        document.getElementById('attempt-diff').innerHTML = `<strong>Attempt Diff</strong><pre>${escapeHtml(JSON.stringify({ input: data.input_diff, output: data.output_diff }, null, 2))}</pre>`;
+      } catch (error) { showNotice(error.message, true); }
+    }
+
+    async function showReviewDiff() {
+      try {
+        const data = await api(`/api/v1/runs/${encodeURIComponent(state.runId)}/review-diff`);
+        document.getElementById('review-diff').innerHTML = `<strong>Review Diff</strong><pre>${escapeHtml(JSON.stringify(data.scenes, null, 2))}</pre>`;
       } catch (error) { showNotice(error.message, true); }
     }
 

@@ -25,7 +25,7 @@
 | Workflow/Skill 分层 | `WorkflowAdapter` 将业务编排和持久化 Runtime 分离 | `agent_platform/workflows/base.py`、`legacy.py`、`tests/gates/test_stage1_gate.py` | A | 尚未达到原项目全部业务 Skill 的功能覆盖 |
 | 生命周期委托 | 支持 `register`、`validate`、`start`、`resume`、`execute_step`、`recover` | `WorkflowAdapter` Contract、Adapter fail-fast 测试 | A | 旧 Workflow 的真实实现需要由部署方注入，仓库不携带参考源码 |
 | 稳定 ID 和幂等生成 | `stable_id`、输入哈希、Attempt/ExternalCall 幂等唯一约束、Artifact hash | `agent_platform/domain.py`、`db.py`、`repository.py`、O1/O5 门禁 | A | PostgreSQL 生产长期并发、压力和耐久性测试仍延期 |
-| ReviewGate | ReviewTask 持久化、场景级拒绝、局部修订、通过场景复用和 Reviewer RBAC | `runtime.py`、`script_to_storyboard.py`、`security.py`、O6 门禁 | A | 多人会签、审核 Diff 和复杂审批策略尚未实现 |
+| ReviewGate | ReviewTask 持久化、场景级拒绝、局部修订、通过场景复用、Reviewer RBAC、Review Diff 和 Run 内批量审核 | `runtime.py`、`script_to_storyboard.py`、`security.py`、`diffing.py`、O6/O8-L2 门禁 | A | 多人会签和复杂审批策略尚未实现 |
 | Tool Bridge 思想 | ToolDefinition、输入/输出 Schema、超时/重试/幂等元数据、结构化错误和 Workspace 调用授权 | `agent_platform/tools.py`、`security.py`、O6 门禁 | A（本地 Contract） | 工具会话/nonce、字段级脱敏和生产级工具策略仍待完善；Provider 回执已由 O4 覆盖 |
 | 注入式模型 | `ModelProvider`、FakeModel、官方 Anthropic SDK Adapter、ProviderCallMetadata | `agent_platform/providers.py`、`tests/gates/test_o4_contract_gate.py`、阶段 7 Contract 测试 | A（离线 Contract） | 真实模型端到端、Token/成本统计、限流和生产提示词版本管理尚未完成 |
 
@@ -35,7 +35,7 @@
 | --- | --- | --- | --- | --- |
 | 证据优先 | 新 Evidence 强制绑定 ScriptVersion，校验 source range、source text、hash，并被事实/分镜引用 | `schemas.py`、`repository.py`、`script_to_storyboard.py`、O1 门禁 | A | 历史 NULL Evidence 只读兼容；尚未形成更通用的跨业务 Evidence 规则包 |
 | 数据契约 | Pydantic Schema、ScriptVersion/Scene 持久化、字段 schema_version 和 WorkflowRegistry | `agent_platform/schemas.py`、`db.py`、`workflows/base.py`、`tests/gates/test_o1_contract_gate.py` | A | 兼容性矩阵、迁移策略和正式 Contract 发布流程仍待完善 |
-| 原文索引 | 确定性场景切分，稳定逻辑 scene ID，ScriptVersion/Scene 持久化和 source offset | `agent_platform/script_processing/parser.py`、`db.py`、O2 门禁 | A（最小版） | 行级 SourceIndex、复杂剧本格式和通用 Context Contract 尚未覆盖 |
+| 原文索引 | 确定性场景切分，稳定逻辑 scene ID，ScriptVersion/Scene 持久化、source offset 和管理台 Evidence 高亮 | `agent_platform/script_processing/parser.py`、`db.py`、`api.py`、`dashboard.py`、O2/O8-L2 门禁 | A（最小版） | 行级 SourceIndex、复杂剧本格式和通用 Context Contract 尚未覆盖 |
 | 事件与可追溯写回 | RunEvent sequence/schema/correlation/actor、事务写锁/冲突重试、Artifact lineage、Attempt、ExternalCall receipt 和 reconciliation 可查询 | `repository.py`、`db.py`、`exporter.py`、`tests/gates/test_o4_contract_gate.py` | A（SQLite/离线） | PostgreSQL 生产并发压测、跨服务 trace 和长期归档策略尚未完成 |
 | 规则和证据覆盖 | 校验事实/分镜 Evidence 存在性及场景覆盖率 | `script_to_storyboard.py`、阶段 4 门禁 | A | 复杂业务规则、规则解释和规则配置化尚未完成 |
 | 专有上下文 | 未引入参考项目中的组织、云资源、身份和业务数据 | `docs/reference-analysis.md`、阶段 0 门禁 | A | 如未来需要，只能以脱敏、独立 Contract 和独立 Adapter 重新设计 |
@@ -60,7 +60,7 @@
 | 稳定 JSON 输出 | `--json` 输出 Run、Review 和导出结果 | `cli.py`、阶段 5 门禁 | A | 错误响应尚未统一为完整的 code/retryable/details envelope |
 | 错误分类 | Runtime 使用结构化 ErrorCode，CLI 返回失败状态和错误文本 | `domain.py`、`cli.py` | B | 需要把错误码、退出码、可重试性和结果未知统一公开给脚本客户端 |
 | 幂等与重复提交 | Runtime 根据输入和成功结果复用既有 Run | `runtime.py`、阶段 3 门禁 | A | CLI 尚未提供显式幂等键、请求追踪和远程服务配置 |
-| 导出 | JSON、CSV、HTML 包含 Run、步骤、审核、审计和工件信息 | `exporter.py`、阶段 5 门禁 | A | 尚未提供脱敏策略、分页导出、增量导出和大文件流式导出 |
+| 导出 | JSON、CSV、HTML 和带 manifest/hash 的 ZIP 资料包；Storyboard CSV/HTML；CLI/API/管理台入口 | `exporter.py`、`api.py`、`cli.py`、O8-L1/O8-L2 门禁 | A | 尚未提供脱敏策略、分页导出、增量导出、大文件流式导出和对象存储归档 |
 | 服务端边界 | 当前 CLI 直接操作本地 Control Plane 和数据库 | `cli.py`、`config.py` | B | 未来远程 CLI 需要认证、TLS、版本协商和服务端错误映射 |
 
 ### 5. Eval / 治理

@@ -16,7 +16,7 @@
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
 | O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1～O7-L4 本地/隔离验收通过并冻结；真实网络 Provider、供应商账单和生产长期基线延期 |
-| O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | O8-L1 本地管理台和交付闭环已通过；Diff、批量审核、更多工作流和生产前端延期 |
+| O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | O8-L1/O8-L2 本地管理台和交付闭环已通过；更多工作流和生产前端延期 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
 
@@ -486,6 +486,30 @@ Ruff / format / compileall：通过
 ```
 
 O8-L1 的限制：Evidence 编辑器级高亮、Attempt/Review Diff、批量审核、人物/场景/道具表、第二业务工作流、生产前端部署和跨主机安全运维不属于本阶段。下一步只能进入 O8-L2 设计和门禁，或等待服务器条件满足后验收 O5-P/O6-P；不应借此宣称完整 OPC 产品已经完成。
+
+## O8-L2 当前验收（Evidence、Diff、批量审核和交付资料包已通过）
+
+O8-L2 继续使用本地 `script-to-storyboard`，只补齐管理台和交付层能力，不新增 Runtime 状态、不接真实 Provider、不要求服务器。
+
+已形成的实现证据：
+
+- `agent_platform/api.py`：`/source`、`/attempt-diff`、`/review-diff`、`/reviews/batch` 和 `/delivery-package`；
+- `agent_platform/diffing.py`：无第三方依赖的确定性结构化 JSON Diff；
+- `agent_platform/exporter.py`：带文件哈希 Manifest 的内存 ZIP 资料包、Storyboard CSV/HTML；
+- `agent_platform/dashboard.py`：Evidence 原文高亮、批量审核按钮、Attempt/Review Diff 查询和资料包下载；
+- `agent_platform/cli.py`：`export package`；
+- `tests/gates/test_o8_l2_productization_gate.py`：Source、Diff、批量审核错误边界和资料包哈希清单门禁；
+- `docs/o8-l2-productization.md`：API、管理台路径、交付清单和本地验收命令。
+
+O8-L2 门禁结果：
+
+```text
+O8-L2 专项：4 passed
+O8-L1 + O8-L2：6 passed
+Ruff / format / compileall：通过
+```
+
+O8-L2 的限制：批量审核仍是同一 Run 内的本地同步操作，不提供多人会签、复杂审批策略或跨 Run 事务；资料包仍依赖本地 Artifact 内容和同步导出，不提供生产对象存储、脱敏策略、分页/流式大文件导出或长期归档；更多工作流、人物/场景/道具表、生产前端和 O5-P/O6-P 仍延期。下一阶段应先冻结 O8-L2，再为任何 O8-L3 工作流扩展单独写 Contract 和门禁。
 
 ## 阶段 1 当前验收
 

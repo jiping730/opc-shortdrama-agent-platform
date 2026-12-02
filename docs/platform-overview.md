@@ -53,8 +53,8 @@ Audit
 | 运行方式 | 本地模块化单体、SQLite 默认、同步 API；O5-L 已验证本地/隔离队列边界 | 生产级 PostgreSQL、长期 Worker、可水平扩展的执行边界 |
 | 模型 | FakeModel 默认，Anthropic 为可选 Adapter | 真实模型、版本管理、评测、成本和降级策略 |
 | 工作流 | script-to-storyboard 完整离线闭环，script-to-shotlist 扩展验证 | 多个受控工作流统一发布、版本和权限管理 |
-| 证据 | source range、source text、hash、evidence_ids | confidence、evidence_level、sensitivity、规则版本和跨对象 lineage |
-| 审核 | ReviewTask、场景拒绝、局部重试、O8-L1 本地审核展示 | Evidence 编辑器级高亮、Attempt Diff、多人审核和审批策略 |
+| 证据 | source range、source text、hash、evidence_ids、O8-L2 原文高亮和交付包 | confidence、evidence_level、sensitivity、规则版本和跨对象 lineage |
+| 审核 | ReviewTask、场景拒绝、局部重试、O8-L2 Evidence 高亮、Attempt/Review Diff、Run 内批量审核 | 多人会签、复杂审批策略、生产级导出治理 |
 | 队列 | SQLite/数据库 Queue、LocalWorker、Lease/Fencing、Outbox；已有一次隔离演练 | 生产长期 Worker、跨主机接管、外部队列和故障运维 |
 | 存储 | LocalArtifactStore、S3-compatible Contract；已有一次 MinIO/备份恢复演练 | S3/MinIO 长期运行、保留、加密、断网修复和访问审计 |
 | 安全 | O6-L 本地 Bearer Token、RBAC、Workspace 隔离、Secret、审计和资源授权 | O6-P 的 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出和长期安全运维 |
@@ -74,7 +74,7 @@ Control Plane 是平台的管理入口，负责：
 - 创建、批准和拒绝 ReviewTask；
 - 查询 Error Inbox；
 - 导出 JSON、CSV 和 HTML；
-- 提供 REST API、CLI 和 O8-L1 `OPC Studio` 本地管理台。
+- 提供 REST API、CLI 和 O8-L2 `OPC Studio` 本地管理台；支持 Evidence 高亮、Diff、批量审核和本地交付资料包。
 
 Control Plane 不直接执行模型业务逻辑，而是调用 Runtime。
 

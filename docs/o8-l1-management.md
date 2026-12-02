@@ -51,7 +51,7 @@ GET /api/v1/runs/{run_id}/export/{json|csv|html}
 - 不实现多用户生产 IdP、跨主机 Worker、远程 CLI、生产通知和多租户运营；
 - 不把静态管理台页面当作生产级前端部署验收。
 
-这些能力进入后续 O8-L2 或服务器条件满足后的生产专项。O8-L1 的目标是先让第一条工作流在本地无需直接操作 API/数据库即可完成 Preview → Run → Review → Retry → Export。
+这些能力已在后续 [O8-L2](o8-l2-productization.md) 中补齐本地版本；多人会签、生产导出治理和服务器专项仍然延期。O8-L1 的目标是先让第一条工作流在本地无需直接操作 API/数据库即可完成 Preview → Run → Review → Retry → Export。
 
 ## O8-L1 门禁
 

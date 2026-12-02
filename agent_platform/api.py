@@ -10,8 +10,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Res
 
 from .config import Settings
 from .dashboard import dashboard_html
+from .diffing import build_attempt_diff, build_review_diff
 from .domain import ContractViolation, WorkflowStepError
-from .exporter import export_content, run_payload
+from .exporter import export_content, render_delivery_package, run_payload
 from .observability import (
     AlertManager,
     AlertRule,
@@ -22,6 +23,7 @@ from .observability import (
 )
 from .runtime import WorkflowRuntime
 from .schemas import (
+    BatchReviewRequest,
     BootstrapRequest,
     ExternalCallReconcileRequest,
     RetryRequest,
@@ -405,6 +407,42 @@ def _script_version_summary(script_version: Any) -> dict[str, Any]:
     return payload
 
 
+def _run_source_payload(run_id: str) -> dict[str, Any]:
+    run = runtime.repository.get_run(run_id)
+    if run is None:
+        raise KeyError(run_id)
+    script_version = runtime.repository.get_script_version(run.script_version_id)
+    if script_version is None:
+        raise KeyError(run.script_version_id)
+    source = script_version.content
+    evidence = [
+        runtime.repository.serialize_model(item) for item in runtime.repository.get_evidence(run_id)
+    ]
+    highlights = [
+        {
+            "evidence_id": item["id"],
+            "scene_id": item.get("scene_id"),
+            "source_start": item["source_start"],
+            "source_end": item["source_end"],
+            "source_text": item["source_text"],
+            "label": f"{item.get('scene_id') or 'run'}:{item['id']}",
+        }
+        for item in evidence
+    ]
+    return {
+        "run_id": run_id,
+        "script_version": runtime.repository.serialize_model(script_version),
+        "source": source,
+        "source_hash": script_version.content_hash,
+        "scenes": [
+            runtime.repository.serialize_model(item)
+            for item in runtime.repository.get_scenes(script_version.id)
+        ],
+        "evidence": evidence,
+        "highlights": highlights,
+    }
+
+
 def _project_payload(project_id: str) -> dict[str, Any]:
     project = runtime.repository.get_project(project_id)
     if project is None:
@@ -600,6 +638,54 @@ def get_run(run_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(404, "run not found") from exc
 
 
+@app.get("/api/v1/runs/{run_id}/source")
+def run_source(run_id: str, request: Request) -> dict[str, Any]:
+    _authorize_resource(request, "project.read", "run", run_id)
+    try:
+        return _run_source_payload(run_id)
+    except KeyError as exc:
+        raise HTTPException(404, "run source not found") from exc
+
+
+@app.get("/api/v1/runs/{run_id}/attempt-diff")
+def run_attempt_diff(
+    run_id: str,
+    request: Request,
+    left_attempt_id: str | None = Query(default=None),
+    right_attempt_id: str | None = Query(default=None),
+    step_name: str | None = Query(default=None),
+    scene_id: str | None = Query(default=None),
+) -> dict[str, Any]:
+    _authorize_resource(request, "project.read", "run", run_id)
+    if runtime.repository.get_run(run_id) is None:
+        raise HTTPException(404, "run not found")
+    try:
+        return build_attempt_diff(
+            runtime.repository,
+            run_id,
+            left_attempt_id=left_attempt_id,
+            right_attempt_id=right_attempt_id,
+            step_name=step_name,
+            scene_id=scene_id,
+        )
+    except KeyError as exc:
+        raise HTTPException(404, "attempt not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, {"code": "attempt_diff_invalid", "message": str(exc)}) from exc
+
+
+@app.get("/api/v1/runs/{run_id}/review-diff")
+def run_review_diff(
+    run_id: str,
+    request: Request,
+    scene_id: str | None = Query(default=None),
+) -> dict[str, Any]:
+    _authorize_resource(request, "review.read", "run", run_id)
+    if runtime.repository.get_run(run_id) is None:
+        raise HTTPException(404, "run not found")
+    return build_review_diff(runtime.repository, run_id, scene_id=scene_id)
+
+
 def _action(run_id: str, function: Any) -> dict[str, Any]:
     try:
         result = function(run_id)
@@ -732,6 +818,24 @@ def export_run(run_id: str, format_name: str, request: Request) -> Response:
     )
 
 
+@app.get("/api/v1/runs/{run_id}/delivery-package")
+def delivery_package(run_id: str, request: Request) -> Response:
+    _authorize_resource(request, "project.export", "run", run_id)
+    try:
+        content = render_delivery_package(runtime.repository, run_id)
+    except KeyError as exc:
+        raise HTTPException(404, "run not found") from exc
+    except WorkflowStepError as exc:
+        raise HTTPException(
+            status_code=409, detail={"code": exc.code.value, "message": str(exc)}
+        ) from exc
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="run-{run_id}-delivery.zip"'},
+    )
+
+
 @app.get("/api/v1/artifacts/{artifact_id}")
 def get_artifact(artifact_id: str, request: Request) -> dict[str, Any]:
     artifact = runtime.repository.get_artifact(artifact_id)
@@ -757,6 +861,92 @@ def run_reviews(run_id: str, request: Request) -> dict[str, Any]:
             runtime.repository.serialize_model(item)
             for item in runtime.repository.get_reviews(run_id)
         ]
+    }
+
+
+@app.post("/api/v1/runs/{run_id}/reviews/batch")
+def batch_review(run_id: str, body: BatchReviewRequest, http_request: Request) -> dict[str, Any]:
+    principal = _authorize_resource(http_request, "review.decide", "run", run_id)
+    run = runtime.repository.get_run(run_id)
+    if run is None:
+        raise HTTPException(404, "run not found")
+    review_by_id = {item.id: item for item in runtime.repository.get_reviews(run_id)}
+    duplicate_ids = [
+        review_id
+        for review_id in {item.review_id for item in body.decisions}
+        if sum(item.review_id == review_id for item in body.decisions) > 1
+    ]
+    if duplicate_ids:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_batch_review",
+                "message": "a review may appear only once in a batch",
+                "review_ids": sorted(duplicate_ids),
+            },
+        )
+    missing = [item.review_id for item in body.decisions if item.review_id not in review_by_id]
+    if missing:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "review_not_found", "review_ids": missing},
+        )
+    not_pending = [
+        item.review_id
+        for item in body.decisions
+        if review_by_id[item.review_id].status != "pending"
+    ]
+    if not_pending:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "review_not_pending",
+                "review_ids": not_pending,
+            },
+        )
+    reviewer = principal.user_id if principal is not None else body.reviewer
+    items: list[dict[str, Any]] = []
+    last_result: Any = None
+    for decision in body.decisions:
+        review = review_by_id[decision.review_id]
+        try:
+            if decision.decision == "approve":
+                last_result = runtime.approve_review(decision.review_id, reviewer, decision.comment)
+            else:
+                last_result = runtime.reject_review(decision.review_id, reviewer, decision.comment)
+        except (WorkflowStepError, ValueError) as exc:
+            items.append(
+                {
+                    "review_id": decision.review_id,
+                    "scene_id": review.scene_id,
+                    "decision": decision.decision,
+                    "status": "error",
+                    "error": {"code": "review_decision_failed", "message": str(exc)},
+                }
+            )
+            continue
+        updated = next(
+            item for item in runtime.repository.get_reviews(run_id) if item.id == decision.review_id
+        )
+        items.append(
+            {
+                "review_id": updated.id,
+                "scene_id": updated.scene_id,
+                "decision": decision.decision,
+                "status": updated.status,
+                "reviewer": updated.reviewer,
+                "comment": updated.comment or "",
+                "decided_at": updated.decided_at.isoformat() if updated.decided_at else None,
+            }
+        )
+    current_run = runtime.repository.get_run(run_id)
+    return {
+        "run_id": run_id,
+        "status": current_run.status if current_run is not None else last_result.status,
+        "paused_for_review": current_run.status == "waiting_review"
+        if current_run is not None
+        else bool(last_result and last_result.paused_for_review),
+        "items": items,
     }
 
 
