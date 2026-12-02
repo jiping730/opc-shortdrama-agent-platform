@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-workflow-platform"
 version = "0.1.0"
-description = "A recoverable, observable Agent Workflow Platform for personal projects"
+description = "可恢复、可审计的 OPC 短剧前期制作 Agent Workflow Platform / A recoverable, auditable Agent Workflow Platform for OPC short-drama pre-production"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [

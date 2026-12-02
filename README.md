@@ -1,6 +1,6 @@
-# Agent Workflow Platform
+# OPC Short Drama Agent Platform
 
-[![CI](https://github.com/jiping730/shortdrama-agent-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/jiping730/shortdrama-agent-workbench/actions/workflows/ci.yml)
+[![CI](https://github.com/jiping730/opc-shortdrama-agent-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/jiping730/opc-shortdrama-agent-platform/actions/workflows/ci.yml)
 
 一个面向个人 Git 作品库的、可恢复且可观测的 Agent Workflow Platform。
 
@@ -32,7 +32,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
 - O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
-- O8-L3-L3（管理台资料页）已实现：OPC Studio 增加 Materials 只读页面、人物/地点/道具/场景/镜头展示和 Scene 筛选；C0～C2、C3～C5、C6 已通过（3 passed、3 passed、1 passed）。C7 脱敏人工演示与 Receipt 尚未完成，不能宣称 O8-L3 完整冻结。
+- O8-L3（只读创作资料投影）已通过并冻结：完成 Materials 纯投影、只读 API、O6 `project.read` 授权、OPC Studio 资料页和 Scene 筛选；C0～C7 定向门禁通过（3 passed、3 passed、1 passed、1 passed）。三场景脱敏人工演示和 JSON Receipt 见 [O8-L3 冻结记录](docs/o8-l3-freeze.md) 与 [C7 Receipt](docs/o8-l3-c7-receipt.json)。这只是本地 SQLite/FakeModel Contract，不代表生产验收。
 
 Runtime v1 已具备：
 
@@ -335,7 +335,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-本次离线全量基线为 `141 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。跳过项不影响 C0～C2 的 O8-L3 Contract oracle 门禁。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `146 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。跳过项不影响 O8-L3 的本地 Contract 门禁，也不能被解释为生产基础设施已验收。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。每次交付仍以本次执行的命令和输出为准。
 
 也可以使用仓库内的 Makefile：
 
@@ -367,7 +367,8 @@ make run
 - [security-scanning.md](docs/security-scanning.md)：脱敏、secret scanning 和 Git 交付检查。
 - [o6-security.md](docs/o6-security.md)：O6 身份、权限、Secret 和审计的本地实现与使用方式。
 - [o8-l2-freeze.md](docs/o8-l2-freeze.md)：O8-L2 本地人工演示、资料包 hash 核对、冻结结论和后续入口条件。
-- [o8-l3-contract-and-gates.md](docs/o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、API/权限门禁和后续管理台/人工演示条件（进行中）。
+- [o8-l3-contract-and-gates.md](docs/o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、C0～C7 门禁和冻结边界。
+- [o8-l3-freeze.md](docs/o8-l3-freeze.md)：O8-L3 三场景脱敏人工演示、C7 结果和本地冻结说明。
 
 受保护参考资产始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
 
@@ -380,10 +381,10 @@ make run
 - O5-L 的 S3/MinIO、PostgreSQL 进程接管、备份恢复、指标、告警和 OTel 基础演练已经通过一次，证据记录在 [O5 真实演练报告](docs/o5-real-drill-report.md)；O5-P 的生产长期 Worker、长期 Outbox、跨主机故障接管和日志归档因没有服务器而延期；
 - Anthropic Adapter 需要显式安装可选依赖、配置模型和真实凭据；
 - 当前已提供 O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和资源授权；仍未提供生产级 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出、多租户、复杂计费以及 O5-P 生产级多 Worker 故障接管和长期 Outbox 运维。
-- O8-L1/O8-L2 已提供本地 `OPC Studio` 工作台、Evidence 高亮、Attempt/Review Diff、批量审核和完整本地交付资料包；仍未提供人物/场景/道具表、更多业务工作流、生产前端部署和生产级导出治理。
+- O8-L1/O8-L2/O8-L3 已提供本地 `OPC Studio` 工作台、Evidence 高亮、Attempt/Review Diff、批量审核、交付资料包和只读 Materials 资料页；仍未提供 Materials 编辑、更多业务工作流、生产前端部署和生产级导出治理。
 - 不实现真实视频、图片或音频生成。
 
-O8-L2 已冻结本地第一条工作流的可审计交付闭环；下一步不向 O8-L2 追加功能，应先为 O8-L3（建议从只读人物/场景/道具/镜头资料投影开始）或第二条工作流单独定义 Contract，再决定是否开发。服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
+O8-L3 已冻结为本地第一条工作流的只读创作资料投影；下一步若要实现资料编辑、独立资产持久化、Materials 导出字段或第二条工作流，必须先单独定义 Contract 和门禁。服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，真实 Provider 账单校准和生产质量基线也应在隔离环境单独复核。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
 
 ## 安全与 Git 交付
 

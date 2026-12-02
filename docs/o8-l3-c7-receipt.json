@@ -1,0 +1,291 @@
+{
+  "authorization": {
+    "cross_workspace_materials_status": 404,
+    "cross_workspace_project_id_leaked": false,
+    "same_workspace_materials_status": 200
+  },
+  "environment": {
+    "database": "SQLite temporary local database",
+    "model": "FakeModel(success)",
+    "workflow": "script-to-storyboard",
+    "workflow_version": "1.0.0"
+  },
+  "flow": {
+    "confirm_status": 200,
+    "dashboard_status": 200,
+    "final_run_id": "run_0047506831a8d678",
+    "final_run_status": "completed",
+    "initial_run_status": "waiting_review",
+    "materials_navigation_present": true,
+    "preview_status": 200,
+    "rejected_scene_id": "scene_b5dc620c80931bd3",
+    "scene_count": 3,
+    "scene_filter_present": true,
+    "selective_retry_scene_ids": ["scene_b5dc620c80931bd3"]
+  },
+  "materials": {
+    "artifact_ids": {
+      "facts": "artifact_12b4b9f7deb200f8",
+      "scene_index": "artifact_275c6c996485d0a1",
+      "storyboard": "artifact_b4c0077f351d8dad"
+    },
+    "counts": {
+      "characters": 1,
+      "locations": 3,
+      "props": 3,
+      "scenes": 3,
+      "shots": 3
+    },
+    "evidence_ids": [
+      "evidence_3887340736a6f342",
+      "evidence_415da8ad6858756e",
+      "evidence_e7cc975f1dd0ee8e"
+    ],
+    "first_second_response_equal": true,
+    "projection_hash": "ed357b57d911912e2266aa44d404fb8728e558eabf72bb670dc6724b3b0ea148",
+    "projection_hash_stable": true,
+    "response": {
+      "characters": [
+        {
+          "evidence_ids": [
+            "evidence_e7cc975f1dd0ee8e",
+            "evidence_3887340736a6f342",
+            "evidence_415da8ad6858756e"
+          ],
+          "fact_ids": [
+            "fact_scene_faaad76a0b80a939_character",
+            "fact_scene_b5dc620c80931bd3_character",
+            "fact_scene_77f93a86ac2464a1_character"
+          ],
+          "material_id": "material_91a8096ce7a421b8",
+          "name": "Lina",
+          "normalized_name": "Lina",
+          "scene_ids": [
+            "scene_faaad76a0b80a939",
+            "scene_b5dc620c80931bd3",
+            "scene_77f93a86ac2464a1"
+          ],
+          "schema_version": "materials.character.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "9583a30034b897d832b739479948f1e5fe6f2c2d672ed4129429f50e456ad42a"
+        }
+      ],
+      "locations": [
+        {
+          "evidence_ids": ["evidence_e7cc975f1dd0ee8e"],
+          "fact_ids": ["fact_scene_faaad76a0b80a939_location"],
+          "material_id": "material_59155aa59a7f886e",
+          "name": "Studio",
+          "normalized_name": "Studio",
+          "scene_ids": ["scene_faaad76a0b80a939"],
+          "schema_version": "materials.location.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "e909de94dcba7a5d9f7bebc8b4d19098fa0d78bf149fd2458bb9e9f958ee9b6e"
+        },
+        {
+          "evidence_ids": ["evidence_3887340736a6f342"],
+          "fact_ids": ["fact_scene_b5dc620c80931bd3_location"],
+          "material_id": "material_46fb47e4600bb9f2",
+          "name": "Street",
+          "normalized_name": "Street",
+          "scene_ids": ["scene_b5dc620c80931bd3"],
+          "schema_version": "materials.location.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "83edd6908b585a2d3f23b4e23045ab7338a5324bcd08f835618d6259b4d6c4ea"
+        },
+        {
+          "evidence_ids": ["evidence_415da8ad6858756e"],
+          "fact_ids": ["fact_scene_77f93a86ac2464a1_location"],
+          "material_id": "material_c4de33654fd3f647",
+          "name": "Door",
+          "normalized_name": "Door",
+          "scene_ids": ["scene_77f93a86ac2464a1"],
+          "schema_version": "materials.location.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "146b202dc06db7ac1a32279678646675f982c016ae9776a60435d91b1b311bb8"
+        }
+      ],
+      "projection_version": "materials-projection.v1",
+      "props": [
+        {
+          "evidence_ids": ["evidence_e7cc975f1dd0ee8e"],
+          "fact_ids": ["fact_scene_faaad76a0b80a939_prop"],
+          "material_id": "material_3c7a20305603e996",
+          "name": "Ticket",
+          "normalized_name": "Ticket",
+          "scene_ids": ["scene_faaad76a0b80a939"],
+          "schema_version": "materials.prop.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "28c0b15ae7e1e68820eb034e5e3177aa2f4f30a13e1906b038a370c2aa079601"
+        },
+        {
+          "evidence_ids": ["evidence_3887340736a6f342"],
+          "fact_ids": ["fact_scene_b5dc620c80931bd3_prop"],
+          "material_id": "material_4cb7d682c4c59393",
+          "name": "Umbrella",
+          "normalized_name": "Umbrella",
+          "scene_ids": ["scene_b5dc620c80931bd3"],
+          "schema_version": "materials.prop.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "e348cfc65f424192e76e770a33deb914011f2135d6b5f70cafe7f5a266ab90af"
+        },
+        {
+          "evidence_ids": ["evidence_415da8ad6858756e"],
+          "fact_ids": ["fact_scene_77f93a86ac2464a1_prop"],
+          "material_id": "material_3d34a7cb1a787c82",
+          "name": "Key",
+          "normalized_name": "Key",
+          "scene_ids": ["scene_77f93a86ac2464a1"],
+          "schema_version": "materials.prop.v1",
+          "source_artifact_ids": ["artifact_12b4b9f7deb200f8"],
+          "source_value_hash": "5aa15675fc63526ee7723765fdfd2441da1c51ccc85c8cff154db949e72d6aa3"
+        }
+      ],
+      "scenes": [
+        {
+          "evidence_ids": ["evidence_e7cc975f1dd0ee8e"],
+          "scene_id": "scene_faaad76a0b80a939",
+          "scene_no": 1,
+          "schema_version": "materials.scene.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "source_artifact_ids": ["artifact_275c6c996485d0a1"],
+          "source_end": 102,
+          "source_start": 0,
+          "source_text": "SCENE 1: Studio\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aStudio\uff1b\u9053\u5177\uff1aTicket\uff1b\nLina steadies the ticket and waits for the morning light.",
+          "title": "SCENE 1: Studio"
+        },
+        {
+          "evidence_ids": ["evidence_3887340736a6f342"],
+          "scene_id": "scene_b5dc620c80931bd3",
+          "scene_no": 2,
+          "schema_version": "materials.scene.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "source_artifact_ids": ["artifact_275c6c996485d0a1"],
+          "source_end": 205,
+          "source_start": 104,
+          "source_text": "SCENE 2: Street\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aStreet\uff1b\u9053\u5177\uff1aUmbrella\uff1b\nLina crosses the wet street and follows the blue sign.",
+          "title": "SCENE 2: Street"
+        },
+        {
+          "evidence_ids": ["evidence_415da8ad6858756e"],
+          "scene_id": "scene_77f93a86ac2464a1",
+          "scene_no": 3,
+          "schema_version": "materials.scene.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "source_artifact_ids": ["artifact_275c6c996485d0a1"],
+          "source_end": 293,
+          "source_start": 207,
+          "source_text": "SCENE 3: Door\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aDoor\uff1b\u9053\u5177\uff1aKey\uff1b\nLina opens the door and steps into a quiet room.",
+          "title": "SCENE 3: Door"
+        }
+      ],
+      "schema_version": "materials.v1",
+      "shots": [
+        {
+          "action": "\u89d2\u8272\u5728\u573a\u666f\u4e2d\u63a8\u8fdb\u5f53\u524d\u52a8\u4f5c",
+          "camera": "\u56fa\u5b9a\u4e2d\u666f\uff0c\u5fc5\u8981\u65f6\u8f7b\u5fae\u63a8\u8fdb",
+          "characters": ["Lina"],
+          "dialogue_or_voiceover": "SCENE 1: Studio\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aStudio\uff1b\u9053\u5177\uff1aTicket\uff1b\nLina steadies the ticket and waits for the morning light.",
+          "duration_hint": "3-5s",
+          "evidence_ids": ["evidence_e7cc975f1dd0ee8e"],
+          "location": "Studio",
+          "scene_id": "scene_faaad76a0b80a939",
+          "schema_version": "materials.shot.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "shot_id": "shot_scene_faaad76a0b80a939_r1",
+          "shot_type": "medium",
+          "source_artifact_ids": ["artifact_b4c0077f351d8dad"],
+          "visual_intent": "\u6e05\u6670\u8868\u8fbe\u573a\u666f\u52a8\u4f5c\u4e0e\u60c5\u7eea"
+        },
+        {
+          "action": "\u89d2\u8272\u5728\u573a\u666f\u4e2d\u63a8\u8fdb\u5f53\u524d\u52a8\u4f5c",
+          "camera": "\u56fa\u5b9a\u4e2d\u666f\uff0c\u5fc5\u8981\u65f6\u8f7b\u5fae\u63a8\u8fdb",
+          "characters": ["Lina"],
+          "dialogue_or_voiceover": "SCENE 2: Street\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aStreet\uff1b\u9053\u5177\uff1aUmbrella\uff1b\nLina crosses the wet street and follows the blue sign.",
+          "duration_hint": "3-5s",
+          "evidence_ids": ["evidence_3887340736a6f342"],
+          "location": "Street",
+          "scene_id": "scene_b5dc620c80931bd3",
+          "schema_version": "materials.shot.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "shot_id": "shot_scene_b5dc620c80931bd3_r2",
+          "shot_type": "medium",
+          "source_artifact_ids": ["artifact_b4c0077f351d8dad"],
+          "visual_intent": "\u6e05\u6670\u8868\u8fbe\u573a\u666f\u52a8\u4f5c\u4e0e\u60c5\u7eea"
+        },
+        {
+          "action": "\u89d2\u8272\u5728\u573a\u666f\u4e2d\u63a8\u8fdb\u5f53\u524d\u52a8\u4f5c",
+          "camera": "\u56fa\u5b9a\u4e2d\u666f\uff0c\u5fc5\u8981\u65f6\u8f7b\u5fae\u63a8\u8fdb",
+          "characters": ["Lina"],
+          "dialogue_or_voiceover": "SCENE 3: Door\n\u89d2\u8272\uff1aLina\uff1b\u573a\u666f\uff1aDoor\uff1b\u9053\u5177\uff1aKey\uff1b\nLina opens the door and steps into a quiet room.",
+          "duration_hint": "3-5s",
+          "evidence_ids": ["evidence_415da8ad6858756e"],
+          "location": "Door",
+          "scene_id": "scene_77f93a86ac2464a1",
+          "schema_version": "materials.shot.v1",
+          "script_version_id": "script-version_9a924a262c507016",
+          "shot_id": "shot_scene_77f93a86ac2464a1_r1",
+          "shot_type": "medium",
+          "source_artifact_ids": ["artifact_b4c0077f351d8dad"],
+          "visual_intent": "\u6e05\u6670\u8868\u8fbe\u573a\u666f\u52a8\u4f5c\u4e0e\u60c5\u7eea"
+        }
+      ],
+      "source": {
+        "artifact_ids": {
+          "facts": "artifact_12b4b9f7deb200f8",
+          "scene_index": "artifact_275c6c996485d0a1",
+          "storyboard": "artifact_b4c0077f351d8dad"
+        },
+        "project_id": "o8-l3-c7-project",
+        "projection_hash": "ed357b57d911912e2266aa44d404fb8728e558eabf72bb670dc6724b3b0ea148",
+        "run_id": "run_0047506831a8d678",
+        "script_version_id": "script-version_9a924a262c507016",
+        "source_hash": "3cdc7f7a4fe0986eaff3e863490f14285bd4c1127b34fc090ffbd2731e870058",
+        "status": "ready",
+        "workflow_version": "1.0.0"
+      }
+    },
+    "run_id": "run_0047506831a8d678",
+    "scene_ids": [
+      "scene_faaad76a0b80a939",
+      "scene_b5dc620c80931bd3",
+      "scene_77f93a86ac2464a1"
+    ],
+    "schema_version": "materials.v1",
+    "script_version_id": "script-version_9a924a262c507016",
+    "selected_scene_id": "scene_b5dc620c80931bd3",
+    "selected_scene_shot_ids": ["shot_scene_b5dc620c80931bd3_r2"]
+  },
+  "read_only": {
+    "artifact_delta": 0,
+    "attempt_delta": 0,
+    "checkpoint_delta": 0,
+    "domain_counts_after": {
+      "artifacts": 13,
+      "attempts": 12,
+      "checkpoints": 12,
+      "run_events": 44,
+      "runs": 1
+    },
+    "domain_counts_before": {
+      "artifacts": 13,
+      "attempts": 12,
+      "checkpoints": 12,
+      "run_events": 44,
+      "runs": 1
+    },
+    "domain_counts_unchanged": true,
+    "run_event_delta": 0,
+    "security_audit_event_delta": 3
+  },
+  "receipt_version": "o8-l3-c7.v1",
+  "redaction": {
+    "absolute_paths": false,
+    "company_data": false,
+    "network_calls": false,
+    "provider_raw_response": false,
+    "secrets": false,
+    "synthetic_script": true
+  },
+  "status": "passed"
+}

@@ -1,12 +1,12 @@
-# O8-L3 Contract 与门禁规划
+# O8-L3 Contract 与门禁（已冻结）
 
 ## 1. 规划状态
 
-O8-L3 当前已完成 L3-1 纯函数投影模块、L3-2 只读 API/权限接入和 L3-3 本地管理台资料页。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
+O8-L3 已完成 L3-1 纯函数投影模块、L3-2 只读 API/权限接入、L3-3 本地管理台资料页和 L3-4 脱敏人工演示。C0～C7 已通过，当前冻结为本地只读 Contract；冻结证据见 [o8-l3-freeze.md](o8-l3-freeze.md) 和 [o8-l3-c7-receipt.json](o8-l3-c7-receipt.json)。本规划建立在已冻结的 O8-L2 之上，前一阶段证据见 [o8-l2-freeze.md](o8-l2-freeze.md)。
 
 O8-L3 的第一子批次定义为“只读创作资料投影”：把已完成的 `script-to-storyboard` Run 中已经存在的 Scene、Fact、Shot 和 Storyboard 投影为人物、场景、地点、道具和镜头资料视图，供 OPC Studio 浏览和核对。
 
-这不是第二条 Agent Workflow，也不是 character-sheet 生成工作流。只有本 Contract 和门禁通过后，才允许决定是否进入实现。
+这不是第二条 Agent Workflow，也不是 character-sheet 生成工作流。当前只冻结已实现的只读投影，不自动扩大为资料编辑、生成或新工作流。
 
 ## 2. 目标和非目标
 
@@ -179,7 +179,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 ## 7. 独立门禁
 
-已新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py` 和 `tests/gates/test_o8_l3_materials_api_gate.py`。前者使用脱敏 Fixture 调用 `agent_platform/materials.py`，后者通过 FastAPI TestClient 验证 Run 状态、只读幂等和 O6 资源授权。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为完整已支持。
+已新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`、`tests/gates/test_o8_l3_materials_api_gate.py`、`tests/gates/test_o8_l3_materials_ui_gate.py` 和 `tests/gates/test_o8_l3_c7_receipt_gate.py`。它们分别使用脱敏 Fixture、FastAPI TestClient 和可复跑 Demo 验证纯投影、Run 状态、只读幂等、O6 资源授权、管理台入口和 C7 演示回执。
 
 ### C0：范围与边界门禁
 
@@ -246,6 +246,8 @@ L3-3 已形成的 C6 证据：
 - Scene 下拉筛选仅在浏览器内过滤已返回的投影记录，不新增写 API、不修改 Run、不调用模型；
 - 页面没有资料编辑、生成或删除操作；O8-L1/O8-L2 管理台回归仍通过。
 
+C6 测试结果：`1 passed`。
+
 ### C7：人工演示与冻结门禁
 
 使用脱敏虚构的至少三场景脚本完成：
@@ -259,6 +261,8 @@ L3-3 已形成的 C6 证据：
 
 人工演示只能证明本地离线 Contract，不证明生产性能、多人协作、生产对象存储或真实 Provider 质量。
 
+本次 C7 已通过。三场景演示使用 `FakeModel(success)` 完成审核拒绝、仅场景级返修、Materials 重复读取、Scene 筛选、只读计数和跨 Workspace 404 核对。可复跑脚本、完整步骤和脱敏 JSON 证据见 [o8-l3-freeze.md](o8-l3-freeze.md) 与 [o8-l3-c7-receipt.json](o8-l3-c7-receipt.json)。
+
 ## 8. 实施顺序（获准后）
 
 | 步骤 | 工作 | 新增能力 | 退出条件 |
@@ -267,7 +271,7 @@ L3-3 已形成的 C6 证据：
 | L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | 已通过：C0～C2 生产模块测试 `3 passed` |
 | L3-2 | 接入 GET API 和 O6 资源授权 | 可查询的只读接口 | 已通过：C3～C5 API/只读/权限测试 `3 passed` |
 | L3-3 | 增加管理台资料页和 Scene 筛选 | 可视化人物/场景/道具/镜头 | 已通过：C6 UI smoke `1 passed` |
-| L3-4 | 脱敏本地人工演示和 Receipt | 可复核交付证据 | C7 通过后才冻结 O8-L3 |
+| L3-4 | 脱敏本地人工演示和 Receipt | 可复核交付证据 | 已通过：C7 `1 passed`，O8-L3 已冻结 |
 
 任一步骤失败都不得进入下一步；实现期间不得顺手扩展为第二条 Workflow 或修改 O8-L2 冻结范围。
 
@@ -282,7 +286,7 @@ L3-3 已形成的 C6 证据：
 
 ### 退出条件
 
-- C0～C6 自动门禁通过；
+- C0～C7 自动门禁通过；
 - C7 人工演示 Receipt 和脱敏检查通过；
 - O8-L1/O8-L2 全量回归通过；
 - 文档、README、能力矩阵和阶段门禁明确标记 O8-L3 为“已冻结本地只读投影”，不扩大为第二条 Workflow；

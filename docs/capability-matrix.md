@@ -77,7 +77,7 @@
 
 | 平台层 | 已有能力 | 当前真实边界 |
 | --- | --- | --- |
-| Control Plane | REST API、CLI、管理台、Review、Error Inbox、导出、O6-L 本地 RBAC 和资源授权 | 默认同步、本地单体；生产级 IdP、远程 CLI 和多租户治理尚未完成 |
+| Control Plane | REST API、CLI、管理台、Review、Error Inbox、导出、O6-L 本地 RBAC 和资源授权、O8-L3 只读 Materials 资料页 | 默认同步、本地单体；Materials 编辑、生产级 IdP、远程 CLI 和多租户治理尚未完成 |
 | Workflow Runtime | 11 步 storyboard 流程、状态机、Attempt、Checkpoint、恢复和局部重试；O5-L 有 Lease/Fencing/Outbox Contract | 生产长期并发、跨主机 Worker 运维和压力/耐久性验证尚未完成 |
 | Execution Plane | FakeModel、Anthropic SDK Contract、ProviderCallMetadata、ExternalCall reconciliation、带 Workspace 授权的 ToolRegistry、SQLite LocalWorker | 默认离线；真实模型、工具生产策略和外部调用尚未做生产 E2E |
 | Data Plane | SQLite 默认、PostgreSQL 配置、Alembic、Local/S3 ArtifactStore、O5 隔离演练配置 | PostgreSQL/MinIO、备份恢复已有一次隔离真实演练证据；断网重试、对象一致性修复、保留策略和长期运维延期 |
@@ -188,7 +188,7 @@ O5-L/O6-L 的本地 Contract 已完成；以下剩余能力完成后，才适合
 
 ### P4 产品化和更多工作流
 
-当前 O8-L3 仅完成“只读创作资料投影”的 Contract 与门禁规划，尚未进入实现；独立边界见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。
+当前 O8-L3 已完成并冻结为“只读创作资料投影”：Materials 纯投影、只读 API、O6 `project.read` 授权、OPC Studio 资料页、Scene 筛选和 C7 脱敏演示 Receipt 均有代码与门禁证据。独立边界和冻结证据见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md) 与 [o8-l3-freeze.md](o8-l3-freeze.md)。资料编辑、独立资产持久化、Materials 导出和第二条 Workflow 仍属于后续 Contract。
 
 最后再扩展业务范围：
 
