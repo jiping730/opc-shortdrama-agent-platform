@@ -32,6 +32,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
 - O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
+- O8-L3-L1（只读创作资料投影）已实现：`agent_platform/materials.py` 提供无副作用的 `materials.v1` 纯函数投影，C0～C2 为 3 passed；API、权限、管理台和 C3～C7 尚未完成，不能作为用户可用资料表对外承诺。
 
 Runtime v1 已具备：
 

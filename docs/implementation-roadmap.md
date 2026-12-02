@@ -622,9 +622,9 @@ O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出
 
 ### 11.0.2 O8-L3 规划中：只读创作资料投影
 
-O8-L3 当前只完成独立 Contract 和门禁规划，尚未实现。首个子批次暂定为只读 `materials.v1` 投影：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成稳定的人物、场景、地点、道具和镜头视图。
+O8-L3 当前已完成 L3-1 纯函数 `materials.v1` 投影：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成稳定的人物、场景、地点、道具和镜头视图。API、权限接入、管理台和人工演示尚未实现。
 
-规划明确：不新增 Workflow、Runtime 状态、持久化人物表、模型调用或 O8-L2 导出字段；只提供一个 GET API 和管理台只读页面。完整来源、Schema、错误、权限、幂等、Evidence、自动门禁和人工演示要求见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。C0～C2 test-only Contract oracle 已先写入并通过 `3 passed`；本文档和剩余门禁通过评审前，不允许进入 O8-L3 投影模块编码。
+规划明确：不新增 Workflow、Runtime 状态、持久化人物表、模型调用或 O8-L2 导出字段；后续只提供一个 GET API 和管理台只读页面。完整来源、Schema、错误、权限、幂等、Evidence、自动门禁和人工演示要求见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。L3-1 已通过 `3 passed`；C3～C7 通过前，不允许把 O8-L3 标记为完整已支持。
 
 ### 11.1 对应能力矩阵
 

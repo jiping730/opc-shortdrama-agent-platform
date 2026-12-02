@@ -2,7 +2,7 @@
 
 ## 1. 规划状态
 
-O8-L3 当前只完成规划，尚未开始编码、数据库迁移或管理台改造。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
+O8-L3 当前已完成 L3-1 纯函数投影模块，尚未进行数据库迁移、API 接入或管理台改造。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
 
 O8-L3 的第一子批次定义为“只读创作资料投影”：把已完成的 `script-to-storyboard` Run 中已经存在的 Scene、Fact、Shot 和 Storyboard 投影为人物、场景、地点、道具和镜头资料视图，供 OPC Studio 浏览和核对。
 
@@ -179,7 +179,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 ## 7. 独立门禁
 
-已先新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`，当前只覆盖 C0～C2 的 test-only Contract oracle，不调用生产投影模块。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为已支持。
+已新增独立的 `tests/gates/test_o8_l3_materials_contract_gate.py`，使用脱敏 Fixture 调用 `agent_platform/materials.py`，当前覆盖 C0～C2 的纯函数 Contract。在完整 O8-L3 门禁通过前，不得修改 O8-L2 冻结结论或把 O8-L3 标记为完整已支持。
 
 ### C0：范围与边界门禁
 
@@ -201,7 +201,7 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 - 跨 ScriptVersion、跨 Run、未知 Evidence 和无依据自由文本都被拒绝；
 - Shot 只来自最终 Storyboard，失败 Attempt 不会泄漏到结果。
 
-当前 C0～C2 测试结果：`3 passed`。这只证明 Contract oracle、Schema、稳定 ID/hash、Evidence range 和 Artifact lineage 规则已固定；C3～C7 尚未实现，生产投影模块也尚未开始。
+当前 C0～C2 测试结果：`3 passed`。这证明纯投影模块已经满足 Schema、稳定 ID/hash、Evidence range 和 Artifact lineage 规则；C3～C7 尚未实现，API、权限接入、管理台和人工演示仍未完成。
 
 ### C3：Run 状态门禁
 
@@ -246,8 +246,8 @@ Shot 按 `scene_no` 和 Storyboard 内原始顺序返回。不得在投影层重
 
 | 步骤 | 工作 | 新增能力 | 退出条件 |
 | --- | --- | --- | --- |
-| L3-0 | 固化 Fixture、Schema、错误码和 hash golden | 可审查的 Contract 样例 | C1/C2 纯函数测试先通过 |
-| L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | C0～C4 单元/集成测试通过 |
+| L3-0 | 固化 Fixture、Schema、错误码和 hash golden | 可审查的 Contract 样例 | C0～C2 纯函数测试先通过 |
+| L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | C0～C2 生产模块测试通过；C3/C4 集成门禁待 API 接入 |
 | L3-2 | 接入 GET API 和 O6 资源授权 | 可查询的只读接口 | C5 API 门禁通过 |
 | L3-3 | 增加管理台资料页和 Scene 筛选 | 可视化人物/场景/道具/镜头 | C6 smoke 通过 |
 | L3-4 | 脱敏本地人工演示和 Receipt | 可复核交付证据 | C7 通过后才冻结 O8-L3 |

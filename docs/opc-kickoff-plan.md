@@ -324,7 +324,7 @@ O6 的进入条件是 O5-L 已通过；O5-P 为延期的生产就绪工作，不
 
 ### O8：OPC 管理台和交付产品化
 
-**当前状态**：O8-L1 本地管理台和交付闭环已通过；O8-L2 Evidence 高亮、Attempt/Review Diff、批量审核和完整本地资料包已通过并冻结，人工演示证据见 [o8-l2-freeze.md](o8-l2-freeze.md)；O8-L3 当前仅完成只读创作资料投影的 Contract/门禁规划，尚未编码，规划见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。更多工作流和生产前端继续拆分为 O8-L3/生产专项，不在本阶段扩大范围。
+**当前状态**：O8-L1 本地管理台和交付闭环已通过；O8-L2 Evidence 高亮、Attempt/Review Diff、批量审核和完整本地资料包已通过并冻结，人工演示证据见 [o8-l2-freeze.md](o8-l2-freeze.md)；O8-L3-L1 纯函数只读资料投影已实现并通过 C0～C2，API、管理台和后续门禁尚未完成，规划见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。更多工作流和生产前端继续拆分为 O8-L3/生产专项，不在本阶段扩大范围。
 
 **目标**：把基础 Runtime 变成一个人真正能使用的生产工作台。
 
