@@ -10,6 +10,7 @@
 - 参考项目只以 Ref-A～Ref-E、Ref-P 脱敏代号出现；
 - 未发现参考项目源码、Prompt、业务数据、账号、内部地址或真实绝对路径进入仓库；
 - Compose 不再内置 PostgreSQL 或 MinIO 密码，启动时必须由本地环境注入；
+- O5 MinIO 集成测试不再包含默认 Access Key/Secret，缺少完整环境变量时直接跳过；
 - SQLite、Artifact、导出、日志和密钥文件均有 `.gitignore` 边界；
 - 高置信度私钥、云访问密钥和常见 Token 模式扫描未发现真实值；
 - 两份 Compose 文件在注入临时环境变量后通过 `docker compose config --quiet`。
@@ -17,8 +18,9 @@
 尚未关闭：
 
 - 当前环境未安装 `gitleaks`，尚未取得 gitleaks 的实际扫描结果；
+- 已尝试从官方 GitHub Release 获取固定版本扫描器，但网络连接被重置，未将下载文件留在仓库或本地临时目录；
 - 参考资产许可证和第三方依赖许可证仍需在公开发布前由项目所有者逐项确认；
-- 当前 Git 工作区仍包含大量未提交变更，尚未形成可发布提交。
+- 当前提交尚未推送远程，公开发布动作仍需在剩余门禁完成后由项目所有者确认。
 
 因此当前版本不得标记为“公开发布门禁已通过”，也不得在未完成剩余人工复核前推送为最终公开版本。
 
@@ -33,6 +35,9 @@ py -3.9 -m pytest tests/gates/test_stage0_gate.py tests/gates/test_o6_contract_g
 
 py -3.9 -m ruff check .
 通过
+
+py -3.9 -m pytest -q
+104 passed, 5 skipped
 
 git diff --check
 通过（仅有 Windows 工作区换行符提示）
