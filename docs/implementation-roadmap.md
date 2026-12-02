@@ -622,9 +622,9 @@ O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出
 
 ### 11.0.2 O8-L3 进行中：只读创作资料投影
 
-O8-L3 当前已完成 L3-1 纯函数 `materials.v1` 投影和 L3-2 只读 API/权限接入：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成稳定的人物、场景、地点、道具和镜头视图，并通过 `GET /api/v1/runs/{run_id}/materials` 暴露给具备 O6 `project.read` 权限的同 Workspace 用户。管理台和人工演示尚未实现。
+O8-L3 当前已完成 L3-1 纯函数 `materials.v1` 投影、L3-2 只读 API/权限接入和 L3-3 管理台资料页：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成稳定的人物、场景、地点、道具和镜头视图，通过 `GET /api/v1/runs/{run_id}/materials` 暴露给具备 O6 `project.read` 权限的同 Workspace 用户，并在 OPC Studio 中支持只读浏览和 Scene 筛选。人工演示尚未完成。
 
-规划明确：不新增 Workflow、Runtime 状态、持久化人物表、模型调用或 O8-L2 导出字段；后续只提供管理台只读页面和脱敏人工演示。完整来源、Schema、错误、权限、幂等、Evidence、自动门禁和人工演示要求见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。L3-1 已通过 `3 passed`，L3-2 已通过 `3 passed`；C6～C7 通过前，不允许把 O8-L3 标记为完整已支持。
+规划明确：不新增 Workflow、Runtime 状态、持久化人物表、模型调用或 O8-L2 导出字段；后续只完成脱敏人工演示和 Receipt。完整来源、Schema、错误、权限、幂等、Evidence、自动门禁和人工演示要求见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。L3-1 已通过 `3 passed`，L3-2 已通过 `3 passed`，L3-3 已通过 `1 passed`；C7 通过前，不允许把 O8-L3 标记为完整冻结。
 
 ### 11.1 对应能力矩阵
 

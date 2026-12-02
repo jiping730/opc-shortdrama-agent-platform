@@ -32,7 +32,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O7-L4（Provider usage、成本校准、延迟分位数和质量 Baseline）已通过并冻结本地隔离 Contract：官方 Anthropic Adapter 可读取注入式响应 usage，支持估算回退、成本校准报告、p50/p95/p99 和本地 JSON 长期质量 Baseline；未进行真实网络 Provider、供应商账单或生产长期验收，冻结记录见 [O7-L4 冻结记录](docs/o7-l4-freeze.md)。
 - O8-L1（本地管理台和交付产品化）已通过：`OPC Studio` 提供项目首页、剧本 Preview/Confirm、Run Timeline、Review、Evidence、Artifact、Error Inbox 和 JSON/CSV/HTML HTTP 导出。
 - O8-L2（Evidence、Diff、批量审核和交付资料包）已通过本地门禁并冻结：原文 Evidence 高亮、Attempt/Review Diff、批量审核逐项审计和带哈希 manifest 的 ZIP 资料包均已实现；人工演示证据见 [O8-L2 冻结记录](docs/o8-l2-freeze.md)，更多工作流和生产前端仍延期。
-- O8-L3-L2（只读创作资料 API）已实现：`agent_platform/materials.py` 提供无副作用的 `materials.v1` 纯函数投影，`GET /api/v1/runs/{run_id}/materials` 沿用 O6 `project.read` 和 Workspace 资源隔离；C0～C2 与 C3～C5 均已通过（各 3 passed）。管理台资料页、C6～C7 和人工演示仍未完成，不能宣称 O8-L3 完整交付。
+- O8-L3-L3（管理台资料页）已实现：OPC Studio 增加 Materials 只读页面、人物/地点/道具/场景/镜头展示和 Scene 筛选；C0～C2、C3～C5、C6 已通过（3 passed、3 passed、1 passed）。C7 脱敏人工演示与 Receipt 尚未完成，不能宣称 O8-L3 完整冻结。
 
 Runtime v1 已具备：
 

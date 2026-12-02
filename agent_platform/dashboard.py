@@ -145,6 +145,7 @@ _DASHBOARD_HTML = r"""<!doctype html>
       <button data-view="projects" class="active">Projects</button>
       <button data-view="scripts">Script Preview</button>
       <button data-view="runs">Runs</button>
+      <button data-view="materials">Materials</button>
       <button data-view="inbox">Error Inbox</button>
     </nav>
   </header>
@@ -194,6 +195,20 @@ _DASHBOARD_HTML = r"""<!doctype html>
         <div id="run-detail" class="card empty">Choose a run.</div>
       </section>
 
+      <section id="view-materials" class="view">
+        <div class="section-title"><h2>Materials</h2><button id="refresh-materials">Refresh</button></div>
+        <div class="card">
+          <div class="grid two">
+            <label>Completed Run ID<input id="materials-run-id" placeholder="run_..." autocomplete="off"></label>
+            <label>Scene filter<select id="materials-scene-filter"><option value="">All scenes</option></select></label>
+          </div>
+          <div class="form-actions"><button id="load-materials" class="primary">Load Materials</button></div>
+          <p class="hint">Read-only projection from the completed Run. Filtering changes the view only.</p>
+        </div>
+        <div id="materials-summary" class="card empty">Choose a completed Run to inspect its materials.</div>
+        <div id="materials-result" class="card empty">No materials loaded.</div>
+      </section>
+
       <section id="view-inbox" class="view">
         <div class="section-title"><h2>Error Inbox</h2><button id="refresh-inbox">Refresh</button></div>
         <div id="inbox-list" class="card empty">No attention items loaded.</div>
@@ -201,7 +216,7 @@ _DASHBOARD_HTML = r"""<!doctype html>
     </main>
   </div>
   <script>
-    const state = { projectId: null, preview: null, scriptVersionId: null, runId: null };
+    const state = { projectId: null, preview: null, scriptVersionId: null, runId: null, materials: null, materialsSceneId: '' };
 
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>'"]/g, (character) => ({
@@ -371,6 +386,99 @@ _DASHBOARD_HTML = r"""<!doctype html>
       } catch (error) { showNotice(error.message, true); }
     }
 
+    function materialSceneLabel(sceneId, sceneById) {
+      const scene = sceneById[sceneId];
+      return scene ? `${scene.scene_no}. ${scene.title}` : sceneId;
+    }
+
+    function materialEvidenceList(record) {
+      return (record.evidence_ids || []).map((item) => escapeHtml(item)).join('<br>');
+    }
+
+    function materialArtifactList(record) {
+      return (record.source_artifact_ids || []).map((item) => escapeHtml(item)).join('<br>');
+    }
+
+    function renderMaterialsTables() {
+      const data = state.materials;
+      if (!data) return;
+      const sceneById = Object.fromEntries(data.scenes.map((scene) => [scene.scene_id, scene]));
+      const sceneFilter = state.materialsSceneId;
+      const visible = (sceneIds) => !sceneFilter || sceneIds.includes(sceneFilter);
+      const visibleScenes = data.scenes.filter((scene) => visible([scene.scene_id]));
+      const visibleCharacters = data.characters.filter((item) => visible(item.scene_ids));
+      const visibleLocations = data.locations.filter((item) => visible(item.scene_ids));
+      const visibleProps = data.props.filter((item) => visible(item.scene_ids));
+      const visibleShots = data.shots.filter((shot) => visible([shot.scene_id]));
+      const sceneOptions = data.scenes.map((scene) => `<option value="${escapeHtml(scene.scene_id)}">${escapeHtml(materialSceneLabel(scene.scene_id, sceneById))}</option>`).join('');
+      const select = document.getElementById('materials-scene-filter');
+      if (select && select.dataset.ready !== 'true') {
+        select.innerHTML = `<option value="">All scenes</option>${sceneOptions}`;
+        select.dataset.ready = 'true';
+      }
+      if (select) select.value = sceneFilter;
+
+      document.getElementById('materials-summary').innerHTML = `
+        <div class="grid three">
+          <div><div class="muted">Run</div><div><code>${escapeHtml(data.source.run_id)}</code></div><div>${statusPill('completed')}</div></div>
+          <div><div class="muted">Script version</div><div><code>${escapeHtml(data.source.script_version_id)}</code></div><div class="hint">${escapeHtml(data.source.workflow_version)}</div></div>
+          <div><div class="muted">Projection hash</div><div><code>${escapeHtml(data.source.projection_hash)}</code></div><div class="hint">${sceneFilter ? `Filtered: ${escapeHtml(materialSceneLabel(sceneFilter, sceneById))}` : 'All scenes'}</div></div>
+        </div>
+        <p class="hint">Showing ${visibleScenes.length} scenes · ${visibleCharacters.length} characters · ${visibleLocations.length} locations · ${visibleProps.length} props · ${visibleShots.length} shots.</p>`;
+
+      const namedRows = (items) => items.map((item) => `
+        <tr><td><strong>${escapeHtml(item.name)}</strong><br><span class="muted">${escapeHtml(item.normalized_name)}</span></td>
+          <td>${item.scene_ids.map((sceneId) => escapeHtml(materialSceneLabel(sceneId, sceneById))).join('<br>')}</td>
+          <td><code>${escapeHtml(item.fact_ids.join(', '))}</code></td>
+          <td>${materialEvidenceList(item)}</td><td>${materialArtifactList(item)}</td></tr>`).join('');
+      const sceneRows = visibleScenes.map((scene) => `
+        <tr><td><strong>${escapeHtml(scene.scene_no)} · ${escapeHtml(scene.title)}</strong><br><code>${escapeHtml(scene.scene_id)}</code></td>
+          <td>${escapeHtml(scene.source_start)}–${escapeHtml(scene.source_end)}</td><td>${escapeHtml(scene.source_text)}</td>
+          <td>${materialEvidenceList(scene)}</td><td>${materialArtifactList(scene)}</td></tr>`).join('');
+      const shotRows = visibleShots.map((shot) => `
+        <tr><td>${escapeHtml(materialSceneLabel(shot.scene_id, sceneById))}<br><code>${escapeHtml(shot.shot_id)}</code></td>
+          <td>${escapeHtml(shot.shot_type)}<br><span class="muted">${escapeHtml(shot.duration_hint)}</span></td>
+          <td>${escapeHtml(shot.location)}<br>${escapeHtml(shot.characters.join(', '))}</td><td>${escapeHtml(shot.action)}</td>
+          <td>${escapeHtml(shot.camera)}<br><span class="muted">${escapeHtml(shot.visual_intent)}</span></td>
+          <td>${escapeHtml(shot.dialogue_or_voiceover || '—')}</td><td>${materialEvidenceList(shot)}</td></tr>`).join('');
+      const emptyRow = (columnCount) => `<tr><td colspan="${columnCount}"><div class="empty">No records for this Scene.</div></td></tr>`;
+      document.getElementById('materials-result').innerHTML = `
+        <div class="section-title"><h3>Scenes</h3><span class="hint">Evidence-backed source ranges</span></div>
+        <div class="scroll"><table><thead><tr><th>Scene</th><th>Source range</th><th>Source text</th><th>Evidence</th><th>Artifact</th></tr></thead><tbody>${sceneRows || emptyRow(5)}</tbody></table></div>
+        <h3>Characters</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Scenes</th><th>Facts</th><th>Evidence</th><th>Artifact</th></tr></thead><tbody>${namedRows(visibleCharacters) || emptyRow(5)}</tbody></table></div>
+        <h3>Locations</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Scenes</th><th>Facts</th><th>Evidence</th><th>Artifact</th></tr></thead><tbody>${namedRows(visibleLocations) || emptyRow(5)}</tbody></table></div>
+        <h3>Props</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Scenes</th><th>Facts</th><th>Evidence</th><th>Artifact</th></tr></thead><tbody>${namedRows(visibleProps) || emptyRow(5)}</tbody></table></div>
+        <h3>Shots</h3><div class="scroll"><table><thead><tr><th>Scene / Shot</th><th>Type / Duration</th><th>Location / Characters</th><th>Action</th><th>Camera / Intent</th><th>Dialogue / Voiceover</th><th>Evidence</th></tr></thead><tbody>${shotRows || emptyRow(7)}</tbody></table></div>`;
+    }
+
+    function renderMaterials(data) {
+      state.materials = data;
+      state.materialsSceneId = '';
+      const runInput = document.getElementById('materials-run-id');
+      if (runInput) runInput.value = data.source.run_id;
+      const sceneFilter = document.getElementById('materials-scene-filter');
+      if (sceneFilter) {
+        delete sceneFilter.dataset.ready;
+        sceneFilter.innerHTML = '<option value="">All scenes</option>';
+      }
+      renderMaterialsTables();
+    }
+
+    async function loadMaterials(runId = null) {
+      const input = document.getElementById('materials-run-id');
+      const resolvedRunId = (runId || input?.value || '').trim();
+      if (!resolvedRunId) {
+        showNotice('Choose a completed Run before loading Materials.', true);
+        return;
+      }
+      try {
+        const data = await api(`/api/v1/runs/${encodeURIComponent(resolvedRunId)}/materials`);
+        state.runId = resolvedRunId;
+        renderMaterials(data);
+        showNotice(`Materials loaded for ${resolvedRunId}.`);
+      } catch (error) { showNotice(error.message, true); }
+    }
+
     function renderRunDetail(payload) {
       const run = payload.run;
       const steps = payload.steps || [];
@@ -388,7 +496,7 @@ _DASHBOARD_HTML = r"""<!doctype html>
           <div><div class="muted">Current step</div><div class="metric">${escapeHtml(run.current_step || '—')}</div></div>
           <div><div class="muted">Correlation</div><div><code>${escapeHtml(run.correlation_id || '—')}</code></div></div>
         </div>
-        <div class="button-row">${actions}${canCancel ? '<button data-run-action="cancel" class="danger">Cancel</button>' : ''}<button data-view="runs">Run List</button></div>
+        <div class="button-row">${actions}${canCancel ? '<button data-run-action="cancel" class="danger">Cancel</button>' : ''}<button data-open-materials class="primary">Materials</button><button data-view="runs">Run List</button></div>
         <h3>Step Timeline</h3>
         <div class="timeline">${steps.map((step) => `<div class="timeline-item ${step.status === 'succeeded' ? 'good' : step.status === 'failed' ? 'bad' : ''}"><strong>${escapeHtml(step.step_name)}</strong> ${statusPill(step.status)}<div class="hint">Attempt ${step.current_attempt || 0} · ${escapeHtml(step.started_at || '')} → ${escapeHtml(step.finished_at || '')}</div>${step.error_code ? `<div class="error">${escapeHtml(step.error_code)}</div>` : ''}</div>`).join('') || '<div class="empty">No steps.</div>'}</div>
         <h3>Reviews</h3>
@@ -416,6 +524,10 @@ _DASHBOARD_HTML = r"""<!doctype html>
       document.querySelectorAll('[data-export]').forEach((button) => button.addEventListener('click', () => window.open(`/api/v1/runs/${encodeURIComponent(state.runId)}/export/${button.dataset.export}`, '_blank')));
       document.querySelectorAll('[data-delivery-package]').forEach((button) => button.addEventListener('click', () => window.open(`/api/v1/runs/${encodeURIComponent(state.runId)}/delivery-package`, '_blank')));
       document.querySelectorAll('[data-view="runs"]').forEach((button) => button.addEventListener('click', () => { setView('runs'); loadRuns(); }));
+      document.querySelectorAll('[data-open-materials]').forEach((button) => button.addEventListener('click', () => {
+        setView('materials');
+        loadMaterials(state.runId);
+      }));
       loadEvidenceHighlight();
     }
 
@@ -523,12 +635,19 @@ _DASHBOARD_HTML = r"""<!doctype html>
     document.querySelectorAll('nav button[data-view]').forEach((button) => button.addEventListener('click', async () => {
       setView(button.dataset.view);
       if (button.dataset.view === 'runs') await loadRuns();
+      if (button.dataset.view === 'materials') await loadMaterials(state.runId);
       if (button.dataset.view === 'inbox') await loadInbox();
     }));
     document.getElementById('preview-form').addEventListener('submit', createPreview);
     document.getElementById('refresh-projects').addEventListener('click', loadProjects);
     document.getElementById('refresh-runs').addEventListener('click', loadRuns);
+    document.getElementById('refresh-materials').addEventListener('click', () => loadMaterials(state.runId));
     document.getElementById('refresh-inbox').addEventListener('click', loadInbox);
+    document.getElementById('load-materials').addEventListener('click', () => loadMaterials());
+    document.getElementById('materials-scene-filter').addEventListener('change', (event) => {
+      state.materialsSceneId = event.target.value;
+      renderMaterialsTables();
+    });
     document.getElementById('back-to-runs').addEventListener('click', () => { setView('runs'); loadRuns(); });
     document.getElementById('new-project').addEventListener('click', () => {
       state.preview = null; state.scriptVersionId = null;

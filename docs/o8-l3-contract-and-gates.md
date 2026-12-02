@@ -2,7 +2,7 @@
 
 ## 1. 规划状态
 
-O8-L3 当前已完成 L3-1 纯函数投影模块和 L3-2 只读 API/权限接入，尚未进行管理台改造。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
+O8-L3 当前已完成 L3-1 纯函数投影模块、L3-2 只读 API/权限接入和 L3-3 本地管理台资料页。本规划建立在已冻结的 O8-L2 之上，冻结记录见 [o8-l2-freeze.md](o8-l2-freeze.md)。
 
 O8-L3 的第一子批次定义为“只读创作资料投影”：把已完成的 `script-to-storyboard` Run 中已经存在的 Scene、Fact、Shot 和 Storyboard 投影为人物、场景、地点、道具和镜头资料视图，供 OPC Studio 浏览和核对。
 
@@ -238,6 +238,14 @@ L3-2 已形成的 C3～C5 API 证据：
 - 页面没有编辑、生成、删除按钮，不依赖聊天才能完成查看；
 - 旧 O8-L1/O8-L2 页面和接口回归通过。
 
+L3-3 已形成的 C6 证据：
+
+- `tests/gates/test_o8_l3_materials_ui_gate.py`：`1 passed`；
+- OPC Studio 新增 Materials 导航和独立资料页，可从当前 Run 或输入 completed Run ID 加载；
+- 页面展示 Scene、Character、Location、Prop、Shot、Evidence ID、Artifact ID 和 `projection_hash`；
+- Scene 下拉筛选仅在浏览器内过滤已返回的投影记录，不新增写 API、不修改 Run、不调用模型；
+- 页面没有资料编辑、生成或删除操作；O8-L1/O8-L2 管理台回归仍通过。
+
 ### C7：人工演示与冻结门禁
 
 使用脱敏虚构的至少三场景脚本完成：
@@ -258,7 +266,7 @@ L3-2 已形成的 C3～C5 API 证据：
 | L3-0 | 固化 Fixture、Schema、错误码和 hash golden | 可审查的 Contract 样例 | C0～C2 纯函数测试先通过 |
 | L3-1 | 实现无副作用的 materials projector | 稳定资料投影 | 已通过：C0～C2 生产模块测试 `3 passed` |
 | L3-2 | 接入 GET API 和 O6 资源授权 | 可查询的只读接口 | 已通过：C3～C5 API/只读/权限测试 `3 passed` |
-| L3-3 | 增加管理台资料页和 Scene 筛选 | 可视化人物/场景/道具/镜头 | C6 smoke 通过 |
+| L3-3 | 增加管理台资料页和 Scene 筛选 | 可视化人物/场景/道具/镜头 | 已通过：C6 UI smoke `1 passed` |
 | L3-4 | 脱敏本地人工演示和 Receipt | 可复核交付证据 | C7 通过后才冻结 O8-L3 |
 
 任一步骤失败都不得进入下一步；实现期间不得顺手扩展为第二条 Workflow 或修改 O8-L2 冻结范围。
