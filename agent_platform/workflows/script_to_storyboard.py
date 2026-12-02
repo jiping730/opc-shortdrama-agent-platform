@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from pydantic import ValidationError
 
 from ..domain import ErrorCode, WorkflowStepError, content_hash, stable_id
 from ..providers import ModelProvider
-from ..schemas import Fact, Scene, Shot, Storyboard, stable_scene_id
+from ..schemas import Fact, Scene, Shot, Storyboard
+from ..script_processing.parser import DeterministicScriptParser
 from .base import StepSpec, WorkflowDefinition
 
 SCRIPT_STEPS = (
@@ -90,6 +90,8 @@ class ScriptToStoryboardAdapter:
                 "length": len(text),
             }
         if step_name == "split_script":
+            if context.get("confirmed_scenes") is not None:
+                return context["confirmed_scenes"]
             return self._split_script(
                 context["script_id"], context["script_text"], context.get("run_id")
             )
@@ -112,15 +114,36 @@ class ScriptToStoryboardAdapter:
             ]
         if step_name == "validate_facts":
             facts = [Fact.model_validate(item) for item in context.get("facts", [])]
-            evidence_ids = {item["evidence_id"] for item in context.get("evidence", [])}
-            if any(
-                evidence_id not in evidence_ids
-                for fact in facts
-                for evidence_id in fact.evidence_ids
-            ):
-                raise WorkflowStepError(
-                    ErrorCode.EVIDENCE_MISSING, "fact references missing evidence"
-                )
+            evidence_by_id = {item["evidence_id"]: item for item in context.get("evidence", [])}
+            current_script_version_id = context.get("script_version_id")
+            for fact in facts:
+                references = [evidence_by_id.get(evidence_id) for evidence_id in fact.evidence_ids]
+                if any(reference is None for reference in references):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING, "fact references missing evidence"
+                    )
+                scene_ids = {reference["scene_id"] for reference in references if reference}
+                if len(scene_ids) != 1 or (
+                    fact.scene_id is not None and fact.scene_id not in scene_ids
+                ):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "fact evidence must belong to one corresponding scene",
+                    )
+                if current_script_version_id and any(
+                    reference.get("script_version_id") != current_script_version_id
+                    for reference in references
+                    if reference
+                ):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "fact evidence must belong to the current script version",
+                    )
+                if fact.script_version_id not in {None, context.get("script_version_id")}:
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "fact belongs to a different script version",
+                    )
             return {"valid": True, "fact_count": len(facts), "evidence_coverage": len(facts) > 0}
         if step_name == "generate_storyboard":
             scenes = [Scene.model_validate(item) for item in context["scenes"]]
@@ -138,21 +161,59 @@ class ScriptToStoryboardAdapter:
                     "storyboard", context["run_id"], context.get("revision", 1)
                 ),
                 script_id=context["script_id"],
+                script_version_id=context.get("script_version_id"),
                 revision=int(context.get("revision", 1)),
                 shots=[Shot.model_validate(item) for item in context.get("shots", [])],
             )
             scene_ids = {scene.scene_id for scene in scenes}
-            evidence_ids = {item["evidence_id"] for item in context.get("evidence", [])}
             if {shot.scene_id for shot in storyboard.shots} != scene_ids:
                 raise WorkflowStepError(
                     ErrorCode.SCHEMA_VALIDATION_FAILED, "storyboard must cover every scene"
                 )
-            if any(
-                eid not in evidence_ids for shot in storyboard.shots for eid in shot.evidence_ids
-            ):
+            shot_ids = [shot.shot_id for shot in storyboard.shots]
+            if len(shot_ids) != len(set(shot_ids)):
                 raise WorkflowStepError(
-                    ErrorCode.EVIDENCE_MISSING, "shot references missing evidence"
+                    ErrorCode.SCHEMA_VALIDATION_FAILED, "storyboard shot_id values must be unique"
                 )
+            scene_order = {scene.scene_id: scene.scene_no for scene in scenes}
+            previous_scene_no = 0
+            for shot in storyboard.shots:
+                scene_no = scene_order[shot.scene_id]
+                if scene_no < previous_scene_no:
+                    raise WorkflowStepError(
+                        ErrorCode.SCHEMA_VALIDATION_FAILED,
+                        "storyboard shots must preserve scene order",
+                    )
+                previous_scene_no = scene_no
+            evidence_by_id = {item["evidence_id"]: item for item in context.get("evidence", [])}
+            current_script_version_id = context.get("script_version_id")
+            for shot in storyboard.shots:
+                references = [evidence_by_id.get(evidence_id) for evidence_id in shot.evidence_ids]
+                if any(reference is None for reference in references):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING, "shot references missing evidence"
+                    )
+                if any(
+                    reference["scene_id"] != shot.scene_id for reference in references if reference
+                ):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "shot evidence must belong to the shot scene",
+                    )
+                if current_script_version_id and any(
+                    reference.get("script_version_id") != current_script_version_id
+                    for reference in references
+                    if reference
+                ):
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "shot evidence must belong to the current script version",
+                    )
+                if shot.script_version_id not in {None, context.get("script_version_id")}:
+                    raise WorkflowStepError(
+                        ErrorCode.EVIDENCE_MISSING,
+                        "shot belongs to a different script version",
+                    )
             return storyboard.model_dump(mode="json")
         if step_name == "wait_for_human_review":
             return {
@@ -194,49 +255,26 @@ class ScriptToStoryboardAdapter:
 
     @staticmethod
     def _split_script(script_id: str, text: str, run_id: str | None = None) -> list[dict[str, Any]]:
-        # Deterministic headings are preferred; fallback is one scene, never an LLM guess.
-        matches = list(
-            re.finditer(
-                r"(?m)^(?:\s*(?:场景|SCENE)\s*[-#：:]?\s*(\d+)?[^\n]*|\s*(?:INT\.|EXT\.)[^\n]*)$",
-                text,
-                re.IGNORECASE,
-            )
-        )
-        ranges: list[tuple[int, int]] = []
-        if matches:
-            for index, match in enumerate(matches):
-                start = match.start()
-                end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-                ranges.append((start, end))
-        else:
-            ranges.append((0, len(text)))
+        parsed = DeterministicScriptParser().parse(script_id=script_id, text=text)
         scenes: list[dict[str, Any]] = []
-        for index, (start, end) in enumerate(ranges, 1):
-            source_text = text[start:end].strip()
-            leading = len(text[start:end]) - len(text[start:end].lstrip())
-            actual_start = start + leading
-            actual_end = actual_start + len(source_text)
-            scene_id = stable_scene_id(script_id, index, source_text)
+        for scene in parsed:
             evidence_id = stable_id(
                 "evidence",
                 run_id or script_id,
                 script_id,
-                scene_id,
-                actual_start,
-                actual_end,
-                content_hash(source_text),
-            )
-            title = (
-                source_text.splitlines()[0][:120] if source_text.splitlines() else f"Scene {index}"
+                scene.scene_id,
+                scene.source_start,
+                scene.source_end,
+                content_hash(scene.source_text),
             )
             scenes.append(
                 Scene(
-                    scene_id=scene_id,
-                    scene_no=index,
-                    title=title,
-                    source_start=actual_start,
-                    source_end=actual_end,
-                    source_text=source_text,
+                    scene_id=scene.scene_id,
+                    scene_no=scene.scene_no,
+                    title=scene.title,
+                    source_start=scene.source_start,
+                    source_end=scene.source_end,
+                    source_text=scene.source_text,
                     evidence_ids=[evidence_id],
                 ).model_dump(mode="json")
             )

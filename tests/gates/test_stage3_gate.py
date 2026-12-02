@@ -29,7 +29,7 @@ def test_process_restart_recovers_from_checkpoint_without_reexecuting_successful
     first_model = FakeModel()
     first = _runtime(tmp_path, "restart", first_model)
     with pytest.raises(SimulatedInterruption):
-        first.create_run(
+        first.create_legacy_run(
             project_id="restart-project", script=script, stop_after_step="split_script"
         )
 
@@ -72,7 +72,7 @@ def test_successful_step_attempts_are_not_duplicated_when_execution_resumes(tmp_
     model = FakeModel()
     runtime = _runtime(tmp_path, "resume-idempotency", model)
     with pytest.raises(SimulatedInterruption):
-        runtime.create_run(
+        runtime.create_legacy_run(
             project_id="resume-project", script=script, stop_after_step="split_script"
         )
     run_id = runtime.repository.list_runs(project_id="resume-project")[0].id
@@ -98,7 +98,7 @@ def test_successful_step_attempts_are_not_duplicated_when_execution_resumes(tmp_
 
 
 def test_selective_scene_retry_preserves_attempts_and_only_revises_rejected_scene(runtime, script):
-    result = runtime.create_run(project_id="selective-gate", script=script)
+    result = runtime.create_legacy_run(project_id="selective-gate", script=script)
     reviews = runtime.repository.get_reviews(result.run_id)
     rejected_scene = reviews[0].scene_id
     approved_scene = reviews[1].scene_id
@@ -131,7 +131,7 @@ def test_selective_scene_retry_preserves_attempts_and_only_revises_rejected_scen
 def test_timeout_becomes_unknown_and_is_not_automatically_retried(tmp_path, script):
     model = FakeModel(mode="timeout")
     runtime = _runtime(tmp_path, "timeout", model)
-    result = runtime.create_run(project_id="timeout-project", script=script)
+    result = runtime.create_legacy_run(project_id="timeout-project", script=script)
 
     assert result.status == RunStatus.NEEDS_RECOVERY.value
     assert len(model.calls) == 1
@@ -150,13 +150,15 @@ def test_timeout_becomes_unknown_and_is_not_automatically_retried(tmp_path, scri
 def test_error_inbox_contains_failed_unknown_and_human_review_items(tmp_path, script):
     model = FakeModel()
     runtime = _runtime(tmp_path, "inbox", model)
-    failed = runtime.create_run(
+    failed = runtime.create_legacy_run(
         project_id="failed-project", script=script, model_mode="invalid_output"
     )
-    review_run = runtime.create_run(
+    review_run = runtime.create_legacy_run(
         project_id="review-project", script=script, model_mode="success"
     )
-    unknown = runtime.create_run(project_id="unknown-project", script=script, model_mode="unknown")
+    unknown = runtime.create_legacy_run(
+        project_id="unknown-project", script=script, model_mode="unknown"
+    )
 
     items = runtime.repository.list_error_inbox()
     kinds_by_run = {(item["kind"], item["run_id"]) for item in items}
@@ -169,7 +171,7 @@ def test_error_inbox_contains_failed_unknown_and_human_review_items(tmp_path, sc
 
 
 def test_pause_resume_and_cancel_are_safe_at_boundaries(runtime, script):
-    result = runtime.create_run(project_id="operator-project", script=script)
+    result = runtime.create_legacy_run(project_id="operator-project", script=script)
     paused = runtime.pause(result.run_id)
     assert paused.status == RunStatus.PAUSED.value
     assert runtime.resume(result.run_id).status == RunStatus.WAITING_REVIEW.value
@@ -178,7 +180,7 @@ def test_pause_resume_and_cancel_are_safe_at_boundaries(runtime, script):
 
 
 def test_illegal_step_transition_is_audited(runtime, script):
-    result = runtime.create_run(project_id="transition-project", script=script)
+    result = runtime.create_legacy_run(project_id="transition-project", script=script)
     step = runtime.repository.get_step(result.run_id, "prepare_input")
     with pytest.raises(InvalidTransition):
         runtime._set_step(step.id, StepStatus.RUNNING)

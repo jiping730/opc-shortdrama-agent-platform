@@ -30,6 +30,18 @@ class StepStatus(str, Enum):
     UNKNOWN = "unknown"
 
 
+class ExternalCallStatus(str, Enum):
+    CREATED = "created"
+    SUBMITTED = "submitted"
+    RUNNING = "running"
+    STARTED = "started"  # legacy value retained for pre-O4 rows
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+    RECONCILING = "reconciling"
+    ABANDONED = "abandoned"
+
+
 class ErrorCode(str, Enum):
     INVALID_INPUT = "invalid_input"
     SCHEMA_VALIDATION_FAILED = "schema_validation_failed"
@@ -103,9 +115,55 @@ STEP_TRANSITIONS: dict[StepStatus, set[StepStatus]] = {
     StepStatus.UNKNOWN: {StepStatus.QUEUED, StepStatus.FAILED},
 }
 
+EXTERNAL_CALL_TRANSITIONS: dict[ExternalCallStatus, set[ExternalCallStatus]] = {
+    ExternalCallStatus.CREATED: {
+        ExternalCallStatus.SUBMITTED,
+        ExternalCallStatus.RUNNING,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.UNKNOWN,
+    },
+    ExternalCallStatus.SUBMITTED: {
+        ExternalCallStatus.RUNNING,
+        ExternalCallStatus.SUCCEEDED,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.UNKNOWN,
+    },
+    ExternalCallStatus.RUNNING: {
+        ExternalCallStatus.SUCCEEDED,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.UNKNOWN,
+    },
+    ExternalCallStatus.STARTED: {
+        ExternalCallStatus.SUCCEEDED,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.UNKNOWN,
+    },
+    ExternalCallStatus.UNKNOWN: {
+        ExternalCallStatus.RECONCILING,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.ABANDONED,
+    },
+    ExternalCallStatus.RECONCILING: {
+        ExternalCallStatus.SUCCEEDED,
+        ExternalCallStatus.FAILED,
+        ExternalCallStatus.ABANDONED,
+    },
+    ExternalCallStatus.SUCCEEDED: set(),
+    ExternalCallStatus.FAILED: set(),
+    ExternalCallStatus.ABANDONED: set(),
+}
+
 
 class DomainError(Exception):
     """Base domain error."""
+
+
+class ContractViolation(DomainError):
+    """Raised when persisted data violates a versioned platform contract."""
+
+
+class ArtifactConflict(ContractViolation):
+    """Raised when an immutable artifact identity is reused with different data."""
 
 
 class InvalidTransition(DomainError):
@@ -145,6 +203,15 @@ def assert_step_transition(current: StepStatus | str, target: StepStatus | str) 
     target_status = StepStatus(target)
     if target_status not in STEP_TRANSITIONS[current_status]:
         raise InvalidTransition("step", current_status.value, target_status.value)
+
+
+def assert_external_call_transition(
+    current: ExternalCallStatus | str, target: ExternalCallStatus | str
+) -> None:
+    current_status = ExternalCallStatus(current)
+    target_status = ExternalCallStatus(target)
+    if target_status not in EXTERNAL_CALL_TRANSITIONS[current_status]:
+        raise InvalidTransition("external_call", current_status.value, target_status.value)
 
 
 def utcnow() -> datetime:

@@ -57,7 +57,20 @@ def test_rest_api_and_management_dashboard_cover_run_review_recovery_surface(
     }
     assert required_paths <= set(client.get("/openapi.json").json()["paths"])
 
-    created = client.post("/api/v1/runs", json={"project_id": "api-gate", "script": SCRIPT})
+    preview = client.post(
+        "/api/v1/script-previews",
+        json={"project_id": "api-gate", "text": SCRIPT},
+    )
+    assert preview.status_code == 200
+    confirmed = client.post(f"/api/v1/script-previews/{preview.json()['preview_id']}/confirm")
+    assert confirmed.status_code == 200
+    created = client.post(
+        "/api/v1/runs",
+        json={
+            "project_id": "api-gate",
+            "script_version_id": confirmed.json()["script_version"]["id"],
+        },
+    )
     assert created.status_code == 200
     run_id = created.json()["run_id"]
     assert created.json()["status"] == "waiting_review"
@@ -118,7 +131,25 @@ def test_cli_commands_and_exports_are_machine_consumable(tmp_path, monkeypatch, 
     assert json.loads(capsys.readouterr().out)["steps"]
 
     assert (
-        cli_main(["--json", "run", "create", "--project-id", "cli-gate", "--script", SCRIPT]) == 0
+        cli_main(["--json", "script", "preview", "--project-id", "cli-gate", "--script", SCRIPT])
+        == 0
+    )
+    preview = json.loads(capsys.readouterr().out)
+    assert cli_main(["--json", "script", "confirm", "--preview-id", preview["preview_id"]]) == 0
+    script_version_id = json.loads(capsys.readouterr().out)["id"]
+    assert (
+        cli_main(
+            [
+                "--json",
+                "run",
+                "create",
+                "--project-id",
+                "cli-gate",
+                "--script-version-id",
+                script_version_id,
+            ]
+        )
+        == 0
     )
     run = json.loads(capsys.readouterr().out)
     run_id = run["run_id"]
@@ -150,7 +181,29 @@ def test_cli_commands_and_exports_are_machine_consumable(tmp_path, monkeypatch, 
     assert result["status"] == "completed"
 
     assert (
-        cli_main(["--json", "run", "create", "--project-id", "cli-operator", "--script", SCRIPT])
+        cli_main(
+            ["--json", "script", "preview", "--project-id", "cli-operator", "--script", SCRIPT]
+        )
+        == 0
+    )
+    operator_preview = json.loads(capsys.readouterr().out)
+    assert (
+        cli_main(["--json", "script", "confirm", "--preview-id", operator_preview["preview_id"]])
+        == 0
+    )
+    operator_version = json.loads(capsys.readouterr().out)["id"]
+    assert (
+        cli_main(
+            [
+                "--json",
+                "run",
+                "create",
+                "--project-id",
+                "cli-operator",
+                "--script-version-id",
+                operator_version,
+            ]
+        )
         == 0
     )
     operator_run = json.loads(capsys.readouterr().out)["run_id"]
@@ -162,6 +215,15 @@ def test_cli_commands_and_exports_are_machine_consumable(tmp_path, monkeypatch, 
     assert json.loads(capsys.readouterr().out)["status"] == "cancelled"
 
     assert (
+        cli_main(["--json", "script", "preview", "--project-id", "cli-retry", "--script", SCRIPT])
+        == 0
+    )
+    retry_preview = json.loads(capsys.readouterr().out)
+    assert (
+        cli_main(["--json", "script", "confirm", "--preview-id", retry_preview["preview_id"]]) == 0
+    )
+    retry_version = json.loads(capsys.readouterr().out)["id"]
+    assert (
         cli_main(
             [
                 "--json",
@@ -169,8 +231,8 @@ def test_cli_commands_and_exports_are_machine_consumable(tmp_path, monkeypatch, 
                 "create",
                 "--project-id",
                 "cli-retry",
-                "--script",
-                SCRIPT,
+                "--script-version-id",
+                retry_version,
                 "--model-mode",
                 "invalid_output",
             ]

@@ -48,6 +48,45 @@ class WorkflowAdapter(Protocol):
     def recover(self, context: dict[str, Any]) -> dict[str, Any]: ...
 
 
+class WorkflowRegistry:
+    """In-process registry for versioned workflow adapters.
+
+    The registry is intentionally small: it defines the extension boundary for
+    the modular monolith without turning workflow selection into global mutable
+    state or a service-discovery problem.
+    """
+
+    def __init__(self) -> None:
+        self._adapters: dict[tuple[str, str], WorkflowAdapter] = {}
+
+    def register(self, adapter: WorkflowAdapter) -> WorkflowDefinition:
+        assert_workflow_adapter(adapter)
+        definition = adapter.register()
+        key = (definition.name, definition.version)
+        existing = self._adapters.get(key)
+        if existing is not None and existing is not adapter:
+            raise ValueError(f"workflow already registered: {definition.name}@{definition.version}")
+        self._adapters[key] = adapter
+        return definition
+
+    def resolve(self, name: str, version: str | None = None) -> WorkflowAdapter:
+        candidates = [(key, adapter) for key, adapter in self._adapters.items() if key[0] == name]
+        if version is not None:
+            try:
+                return self._adapters[(name, version)]
+            except KeyError as exc:
+                raise KeyError(f"workflow not registered: {name}@{version}") from exc
+        if not candidates:
+            raise KeyError(f"workflow not registered: {name}")
+        return sorted(candidates, key=lambda item: item[0][1])[-1][1]
+
+    def definitions(self) -> tuple[WorkflowDefinition, ...]:
+        return tuple(
+            adapter.register()
+            for _, adapter in sorted(self._adapters.items(), key=lambda item: item[0])
+        )
+
+
 REQUIRED_ADAPTER_METHODS = (
     "register",
     "validate",

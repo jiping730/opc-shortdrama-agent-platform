@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 from pydantic import ValidationError
 
@@ -11,7 +12,7 @@ try:
 except ImportError:  # Python 3.7 compatibility for the local offline runner
     from typing_extensions import Protocol
 
-from .domain import ErrorCode, UnknownExternalCall, WorkflowStepError
+from .domain import ErrorCode, UnknownExternalCall, WorkflowStepError, stable_id
 from .schemas import Fact, Scene, Shot
 
 
@@ -35,6 +36,16 @@ class ModelProvider(Protocol):
     ) -> list[Shot]: ...
 
 
+@dataclass(frozen=True)
+class ProviderCallMetadata:
+    """Receipt metadata used to reconcile an ambiguous provider call."""
+
+    provider_request_id: str | None
+    session_id: str
+    nonce: str
+    generation: int
+
+
 @dataclass
 class FakeModel:
     """Deterministic provider for offline tests and demonstrations.
@@ -47,8 +58,18 @@ class FakeModel:
     name: str = "fake"
     version: str = "fake-v1"
     calls: list[dict[str, Any]] = field(default_factory=list)
+    session_id: str = "fake-session"
+    last_call_metadata: ProviderCallMetadata | None = field(init=False, default=None)
+    _generation: int = field(init=False, default=0, repr=False)
 
     def _before_call(self, operation: str, scene_ids: list[str] | None = None) -> None:
+        self._generation += 1
+        self.last_call_metadata = ProviderCallMetadata(
+            provider_request_id=stable_id("fake-request", operation, self._generation),
+            session_id=self.session_id,
+            nonce=stable_id("fake-nonce", self.session_id, operation, self._generation),
+            generation=self._generation,
+        )
         self.calls.append({"operation": operation, "scene_ids": list(scene_ids or [])})
         if self.mode == "invalid_output":
             raise WorkflowStepError(
@@ -171,6 +192,9 @@ class AnthropicModelAdapter:
         self.api_key = api_key
         self.model = model
         self.max_tokens = max_tokens
+        self.session_id = f"anthropic-session-{uuid4().hex}"
+        self.last_call_metadata: ProviderCallMetadata | None = None
+        self._generation = 0
         self._import_error: Exception | None = None
         if client is not None:
             self._client = client
@@ -188,12 +212,29 @@ class AnthropicModelAdapter:
             raise WorkflowStepError(
                 ErrorCode.MODEL_ERROR, "optional anthropic package is not installed"
             )
+        self._generation += 1
+        nonce = stable_id("anthropic-nonce", self.session_id, operation, self._generation)
+        self.last_call_metadata = ProviderCallMetadata(
+            provider_request_id=None,
+            session_id=self.session_id,
+            nonce=nonce,
+            generation=self._generation,
+        )
         try:
             response = self._client.messages.create(
                 model=self.model,
                 max_tokens=self.max_tokens,
                 system="Return only valid JSON matching the requested workflow contract.",
                 messages=[{"role": "user", "content": f"operation={operation}\npayload={payload}"}],
+            )
+            provider_request_id = getattr(response, "id", None) or stable_id(
+                "anthropic-request", self.session_id, operation, self._generation
+            )
+            self.last_call_metadata = ProviderCallMetadata(
+                provider_request_id=provider_request_id,
+                session_id=self.session_id,
+                nonce=nonce,
+                generation=self._generation,
             )
             blocks = getattr(response, "content", [])
             text = getattr(blocks[0], "text", "") if blocks else ""
@@ -211,6 +252,15 @@ class AnthropicModelAdapter:
                 ErrorCode.SCHEMA_VALIDATION_FAILED, "Anthropic response was not valid JSON"
             ) from exc
         except Exception as exc:
+            error_name = type(exc).__name__.lower()
+            if isinstance(exc, TimeoutError) or any(
+                token in error_name for token in ("timeout", "connection", "network")
+            ):
+                raise WorkflowStepError(
+                    ErrorCode.TIMEOUT,
+                    f"Anthropic provider call timed out or lost its connection: {exc}",
+                    retriable=True,
+                ) from exc
             raise WorkflowStepError(
                 ErrorCode.MODEL_ERROR, f"Anthropic call failed: {exc}", retriable=True
             ) from exc

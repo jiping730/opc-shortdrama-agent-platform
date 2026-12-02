@@ -6,6 +6,7 @@ from typing import Any, Callable, Dict, Optional
 from pydantic import BaseModel, ValidationError
 
 from .domain import ErrorCode, content_hash, stable_id
+from .security import AuthorizationDenied, Principal, SecurityService
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class ToolDefinition:
     timeout_seconds: float = 30.0
     retryable: bool = False
     idempotent: bool = True
+    required_permission: str = "tool.invoke"
 
 
 class ToolExecutionError(Exception):
@@ -48,12 +50,20 @@ class ToolRegistry:
                 "timeout_seconds": item.timeout_seconds,
                 "retryable": item.retryable,
                 "idempotent": item.idempotent,
+                "required_permission": item.required_permission,
             }
             for item in self._definitions.values()
         ]
 
     def execute(
-        self, name: str, payload: dict[str, Any], *, idempotency_key: Optional[str] = None
+        self,
+        name: str,
+        payload: dict[str, Any],
+        *,
+        idempotency_key: Optional[str] = None,
+        principal: Principal | None = None,
+        security: SecurityService | None = None,
+        workspace_id: str | None = None,
     ) -> dict[str, Any]:
         definition = self._definitions.get(name)
         if definition is None:
@@ -63,6 +73,23 @@ class ToolRegistry:
         call_id = stable_id(
             "toolcall", name, definition.version, idempotency_key or content_hash(payload)
         )
+        if security is not None and security.settings.auth_enabled:
+            if principal is None:
+                raise ToolExecutionError(
+                    "unauthorized", "authentication required", tool_call_id=call_id
+                )
+            if workspace_id is None:
+                raise ToolExecutionError(
+                    "forbidden", "workspace context is required", tool_call_id=call_id
+                )
+            try:
+                security.authorize(principal, workspace_id, definition.required_permission)
+            except AuthorizationDenied as exc:
+                raise ToolExecutionError(
+                    "not_found" if exc.not_found else "forbidden",
+                    "resource not found" if exc.not_found else "permission denied",
+                    tool_call_id=call_id,
+                ) from exc
         key = idempotency_key or call_id
         if definition.idempotent and key in self._successful:
             return self._successful[key].model_dump(mode="json")

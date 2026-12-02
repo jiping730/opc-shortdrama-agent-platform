@@ -92,7 +92,7 @@ def test_runtime_persists_and_executes_an_injected_workflow(tmp_path) -> None:
         adapter=adapter,
     )
 
-    result = runtime.create_run(project_id="adapter-project", script="hello")
+    result = runtime.create_legacy_run(project_id="adapter-project", script="hello")
 
     assert result.status == RunStatus.COMPLETED.value
     assert [name for name, _ in injected.calls] == [
@@ -126,7 +126,7 @@ def test_runtime_calls_resume_and_recover_hooks_at_the_durable_boundary(tmp_path
         adapter=adapter,
     )
     with pytest.raises(SimulatedInterruption):
-        runtime.create_run(
+        runtime.create_legacy_run(
             project_id="lifecycle-project",
             script="hello",
             stop_after_step="demo_step",
@@ -154,7 +154,7 @@ def test_runtime_calls_resume_and_recover_hooks_at_the_durable_boundary(tmp_path
         adapter=adapter2,
     )
     with pytest.raises(SimulatedInterruption):
-        runtime2.create_run(
+        runtime2.create_legacy_run(
             project_id="recover-project",
             script="hello",
             stop_after_step="demo_step",

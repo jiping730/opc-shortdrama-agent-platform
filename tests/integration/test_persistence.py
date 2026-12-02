@@ -21,7 +21,7 @@ def test_all_required_domain_tables_are_created(runtime):
 
 
 def test_artifact_lineage_is_persisted(runtime, script):
-    result = runtime.create_run(project_id="project-lineage", script=script)
+    result = runtime.create_legacy_run(project_id="project-lineage", script=script)
     artifacts = runtime.repository.get_artifacts(result.run_id)
     types = {artifact.artifact_type for artifact in artifacts}
     assert {"script_input", "split_script", "generate_storyboard", "validate_storyboard"}.issubset(

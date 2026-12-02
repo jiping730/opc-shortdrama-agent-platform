@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .domain import ErrorCode, WorkflowStepError
 from .repository import Repository
 
 
@@ -50,7 +51,19 @@ def _checkpoints(repository: Repository, run_id: str) -> list[Any]:
         )
 
 
+def _assert_exportable(repository: Repository, run_id: str) -> None:
+    run = repository.get_run(run_id)
+    if run is None:
+        raise KeyError(run_id)
+    if run.status != "completed":
+        raise WorkflowStepError(
+            ErrorCode.INVALID_INPUT,
+            "run export requires a completed run; approve all review tasks first",
+        )
+
+
 def write_json(repository: Repository, run_id: str, output: Path) -> Path:
+    _assert_exportable(repository, run_id)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         json.dumps(run_payload(repository, run_id), ensure_ascii=False, indent=2, default=str),
@@ -60,6 +73,7 @@ def write_json(repository: Repository, run_id: str, output: Path) -> Path:
 
 
 def write_csv(repository: Repository, run_id: str, output: Path) -> Path:
+    _assert_exportable(repository, run_id)
     payload = run_payload(repository, run_id)
     output.parent.mkdir(parents=True, exist_ok=True)
     stream = io.StringIO()
@@ -103,6 +117,7 @@ def write_csv(repository: Repository, run_id: str, output: Path) -> Path:
 
 
 def write_html(repository: Repository, run_id: str, output: Path) -> Path:
+    _assert_exportable(repository, run_id)
     payload = run_payload(repository, run_id)
     output.parent.mkdir(parents=True, exist_ok=True)
     run = payload["run"]

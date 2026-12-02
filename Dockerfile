@@ -7,7 +7,7 @@ COPY agent_platform ./agent_platform
 COPY migrations ./migrations
 ENV PIP_DEFAULT_TIMEOUT=300
 ENV PIP_RETRIES=5
-RUN pip install --no-cache-dir ".[postgres]"
+RUN pip install --no-cache-dir ".[postgres,object-storage,observability]"
 
 ENV DATABASE_URL=sqlite:////app/data/agent_platform.db
 ENV ARTIFACT_DIR=/app/data/artifacts

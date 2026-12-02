@@ -4,7 +4,7 @@ from agent_platform.runtime import SimulatedInterruption, WorkflowRuntime
 
 
 def test_offline_run_reaches_review_and_selective_retry_only_calls_rejected_scene(runtime, script):
-    result = runtime.create_run(project_id="project-1", script=script)
+    result = runtime.create_legacy_run(project_id="project-1", script=script)
     assert result.status == RunStatus.WAITING_REVIEW.value
     reviews = runtime.repository.get_reviews(result.run_id)
     assert len(reviews) == 2
@@ -29,11 +29,11 @@ def test_offline_run_reaches_review_and_selective_retry_only_calls_rejected_scen
 
 
 def test_repeated_completed_input_reuses_run_without_new_success_attempts(runtime, script):
-    first = runtime.create_run(project_id="project-2", script=script)
+    first = runtime.create_legacy_run(project_id="project-2", script=script)
     for review in runtime.repository.get_reviews(first.run_id):
         runtime.approve_review(review.id, "reviewer")
     attempts_before = len(runtime.repository.get_attempts(first.run_id))
-    second = runtime.create_run(project_id="project-2", script=script)
+    second = runtime.create_legacy_run(project_id="project-2", script=script)
     assert second.run_id == first.run_id
     assert len(runtime.repository.get_attempts(first.run_id)) == attempts_before
 
@@ -47,7 +47,7 @@ def test_unknown_external_result_is_persisted_and_not_blindly_retried(tmp_path, 
     )
     model = FakeModel(mode="unknown")
     runtime = WorkflowRuntime(database=Database(settings), settings=settings, model=model)
-    result = runtime.create_run(project_id="project-3", script=script)
+    result = runtime.create_legacy_run(project_id="project-3", script=script)
     assert result.status == RunStatus.NEEDS_RECOVERY.value
     assert runtime.repository.get_external_calls(result.run_id)[0].status == "unknown"
     assert len(model.calls) == 1
@@ -65,7 +65,9 @@ def test_checkpoint_recovery_after_process_interruption(tmp_path, script):
     )
     runtime = WorkflowRuntime(database=Database(settings), settings=settings, model=FakeModel())
     try:
-        runtime.create_run(project_id="project-4", script=script, stop_after_step="split_script")
+        runtime.create_legacy_run(
+            project_id="project-4", script=script, stop_after_step="split_script"
+        )
     except SimulatedInterruption:
         pass
     run_id = runtime.repository.list_runs(project_id="project-4")[0].id
@@ -85,7 +87,7 @@ def test_invalid_model_output_fails_with_structured_error(tmp_path, script):
     runtime = WorkflowRuntime(
         database=Database(settings), settings=settings, model=FakeModel(mode="invalid_output")
     )
-    result = runtime.create_run(project_id="project-5", script=script)
+    result = runtime.create_legacy_run(project_id="project-5", script=script)
     run = runtime.repository.get_run(result.run_id)
     assert result.status == RunStatus.FAILED.value
     assert run.error_code == ErrorCode.SCHEMA_VALIDATION_FAILED.value

@@ -26,6 +26,12 @@ dev = [
 postgres = ["psycopg[binary]>=3.1,<4"]
 anthropic = ["anthropic>=0.34,<1"]
 object-storage = ["boto3>=1.28,<2"]
+observability = [
+  "prometheus-client>=0.20,<1",
+  "opentelemetry-api>=1.24,<2",
+  "opentelemetry-sdk>=1.24,<2",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.24,<2",
+]
 
 [project.scripts]
 agent-platform = "agent_platform.cli:main"
@@ -36,6 +42,9 @@ include = ["agent_platform*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+  "integration: requires an explicitly configured disposable integration service",
+]
 
 [tool.ruff]
 line-length = 100

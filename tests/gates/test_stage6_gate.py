@@ -32,7 +32,7 @@ def test_fakemodel_all_modes_are_deterministic_and_structured(tmp_path) -> None:
     }
     for mode, expected_status in expected.items():
         runtime, model = _runtime(tmp_path, mode)
-        result = runtime.create_run(project_id=f"fake-{mode}", script=SCRIPT)
+        result = runtime.create_legacy_run(project_id=f"fake-{mode}", script=SCRIPT)
         assert result.status == expected_status
         assert model.calls[0]["operation"] == "generate_facts"
         if mode == "success":
@@ -58,7 +58,7 @@ def test_fakemodel_all_modes_are_deterministic_and_structured(tmp_path) -> None:
 def test_input_artifact_foreign_key_order_is_valid(tmp_path) -> None:
     """The PostgreSQL FK requires the Run row before its input Artifact."""
     runtime, _ = _runtime(tmp_path, "success")
-    result = runtime.create_run(project_id="foreign-key-order", script=SCRIPT)
+    result = runtime.create_legacy_run(project_id="foreign-key-order", script=SCRIPT)
     run = runtime.repository.get_run(result.run_id)
     assert run is not None
     assert run.input_artifact_id is not None
@@ -115,8 +115,7 @@ def test_repository_has_no_high_confidence_secret_or_reference_path_patterns() -
         re.compile(r"AKIA[0-9A-Z]{16}"),
         re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
         re.compile(r"sk-[A-Za-z0-9]{20,}"),
-        re.compile(r"D:\\AI\\Chinese\\"),
-        re.compile(r"D:\\AI\\agent1"),
+        re.compile(r"[A-Za-z]:\\(?:Users|home|workspace|project)[^\r\n]*", re.IGNORECASE),
     ]
     ignored = {".git", ".pytest_cache", ".pytest-tmp", "data", "exports"}
     suffixes = {".py", ".md", ".yml", ".yaml", ".toml", ".ini", ".env", ".example", ".txt"}

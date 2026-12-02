@@ -65,7 +65,7 @@ def test_schema_validation_and_evidence_coverage_are_hard_boundaries() -> None:
 
 
 def test_offline_workflow_persists_evidence_and_completes_after_review(runtime, script) -> None:
-    result = runtime.create_run(project_id="storyboard-gate", script=script)
+    result = runtime.create_legacy_run(project_id="storyboard-gate", script=script)
     assert result.status == RunStatus.WAITING_REVIEW.value
     run = runtime.repository.get_run(result.run_id)
     context = run.context_json

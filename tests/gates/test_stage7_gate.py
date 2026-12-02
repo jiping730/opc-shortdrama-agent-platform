@@ -104,7 +104,9 @@ def test_sqlite_queue_survives_reopen_and_worker_executes_deferred_run(tmp_path:
         artifact_dir=tmp_path / "artifacts",
     )
     runtime = WorkflowRuntime(database=Database(settings), settings=settings, model=FakeModel())
-    result = runtime.create_run(project_id="queued-project", script=SCRIPT, defer_execution=True)
+    result = runtime.create_legacy_run(
+        project_id="queued-project", script=SCRIPT, defer_execution=True
+    )
     assert result.status == RunStatus.QUEUED.value
 
     queue_path = tmp_path / "queue.db"
@@ -174,7 +176,7 @@ def test_runtime_can_use_configured_s3_store_without_changing_domain_records(
     runtime = WorkflowRuntime(
         database=Database(settings), settings=settings, model=FakeModel(), artifact_store=store
     )
-    result = runtime.create_run(project_id="s3-project", script=SCRIPT)
+    result = runtime.create_legacy_run(project_id="s3-project", script=SCRIPT)
     input_artifact = runtime.repository.get_run(result.run_id).input_artifact_id
     assert input_artifact is not None
     assert runtime.repository.get_artifact(input_artifact).content_uri.startswith(
@@ -194,7 +196,7 @@ def test_script_to_shotlist_is_a_real_adapter_extension(tmp_path: Path) -> None:
         adapter=ScriptToShotlistAdapter(),
         model=FakeModel(),
     )
-    result = runtime.create_run(project_id="shotlist-project", script=SCRIPT)
+    result = runtime.create_legacy_run(project_id="shotlist-project", script=SCRIPT)
     assert result.status == RunStatus.COMPLETED.value
     assert runtime.workflow_definition.name == "script-to-shotlist"
     assert {item.artifact_type for item in runtime.repository.get_artifacts(result.run_id)} >= {

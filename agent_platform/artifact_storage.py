@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -8,10 +9,18 @@ class ArtifactStorageError(RuntimeError):
     """Raised when an artifact cannot be written to the configured backend."""
 
 
+def _content_digest(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 class ArtifactStore(Protocol):
     """Small storage contract used by the runtime's content-addressed artifacts."""
 
     def put(self, artifact_id: str, content: str) -> str: ...
+
+    def get(self, artifact_id: str) -> str: ...
+
+    def verify(self, artifact_id: str, expected_hash: str) -> bool: ...
 
 
 class LocalArtifactStore:
@@ -23,8 +32,24 @@ class LocalArtifactStore:
 
     def put(self, artifact_id: str, content: str) -> str:
         path = self.root / f"{artifact_id}.json"
+        if path.exists():
+            existing = path.read_text(encoding="utf-8")
+            if existing != content:
+                raise ArtifactStorageError(
+                    "artifact identity is already bound to different content"
+                )
+            return str(path)
         path.write_text(content, encoding="utf-8")
         return str(path)
+
+    def get(self, artifact_id: str) -> str:
+        path = self.root / f"{artifact_id}.json"
+        if not path.exists():
+            raise ArtifactStorageError(f"artifact not found: {artifact_id}")
+        return path.read_text(encoding="utf-8")
+
+    def verify(self, artifact_id: str, expected_hash: str) -> bool:
+        return _content_digest(self.get(artifact_id)) == expected_hash
 
 
 class S3ArtifactStore:
@@ -67,6 +92,19 @@ class S3ArtifactStore:
         except Exception as exc:  # pragma: no cover - provider-specific failure
             raise ArtifactStorageError(f"failed to store artifact in s3: {exc}") from exc
         return f"s3://{self.bucket}/{key}"
+
+    def get(self, artifact_id: str) -> str:
+        key = self._key(artifact_id)
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+            body = response["Body"]
+            value = body.read() if hasattr(body, "read") else body
+            return value.decode("utf-8") if isinstance(value, bytes) else str(value)
+        except Exception as exc:  # pragma: no cover - provider-specific failure
+            raise ArtifactStorageError(f"failed to read artifact from s3: {exc}") from exc
+
+    def verify(self, artifact_id: str, expected_hash: str) -> bool:
+        return _content_digest(self.get(artifact_id)) == expected_hash
 
 
 def build_artifact_store(settings: Any) -> ArtifactStore:

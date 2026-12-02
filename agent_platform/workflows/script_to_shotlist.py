@@ -65,6 +65,8 @@ class ScriptToShotlistAdapter:
         if step_name == "split_script":
             # Reuse the established deterministic scene/evidence algorithm rather
             # than creating a second, divergent script parser.
+            if context.get("confirmed_scenes") is not None:
+                return context["confirmed_scenes"]
             return ScriptToStoryboardAdapter._split_script(
                 context["script_id"],
                 context["script_text"],

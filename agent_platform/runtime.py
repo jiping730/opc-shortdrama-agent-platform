@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import copy
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic import BaseModel
@@ -10,6 +11,7 @@ from .artifact_storage import ArtifactStore, build_artifact_store
 from .config import Settings
 from .db import Database, RunModel, StepExecutionModel
 from .domain import (
+    ContractViolation,
     ErrorCode,
     InvalidTransition,
     RunStatus,
@@ -22,10 +24,13 @@ from .domain import (
     stable_id,
     utcnow,
 )
-from .providers import FakeModel, ModelProvider, build_model_provider
+from .observability import RuntimeMetrics, RuntimeTracer
+from .providers import FakeModel, ModelProvider, ProviderCallMetadata, build_model_provider
 from .repository import Repository
-from .schemas import Evidence
-from .workflows.base import WorkflowAdapter, assert_workflow_adapter
+from .schemas import Evidence, Fact, Scene, Shot
+from .script_processing.preview import ScriptProcessingService
+from .security import SecurityService
+from .workflows.base import WorkflowAdapter, WorkflowRegistry, assert_workflow_adapter
 from .workflows.script_to_storyboard import ScriptToStoryboardAdapter
 
 
@@ -48,17 +53,27 @@ class WorkflowRuntime:
         settings: Settings | None = None,
         model: ModelProvider | None = None,
         adapter: WorkflowAdapter | None = None,
+        registry: WorkflowRegistry | None = None,
         artifact_store: ArtifactStore | None = None,
+        metrics: RuntimeMetrics | None = None,
+        tracer: RuntimeTracer | None = None,
     ) -> None:
         self.settings = settings or Settings.from_env()
         self.database = database or Database(self.settings)
         self.database.create_all()
         self.repository = Repository(self.database)
+        self.security = SecurityService(self.database, settings=self.settings)
+        self.script_processing = ScriptProcessingService(self.repository)
         self.model = model or build_model_provider(self.settings)
+        self.metrics = metrics or RuntimeMetrics()
+        self.tracer = tracer or RuntimeTracer()
+        self.registry = registry or WorkflowRegistry()
         self.adapter = adapter or ScriptToStoryboardAdapter(self.model)
         assert_workflow_adapter(self.adapter)
+        self.registry.register(self.adapter)
         self._definition = self.adapter.register()
         self._step_names = tuple(step.name for step in self._definition.steps)
+        self._run_adapters: dict[str, WorkflowAdapter] = {}
         self.artifacts = artifact_store or build_artifact_store(self.settings)
         self.repository.ensure_defaults(
             list(self._step_names),
@@ -71,7 +86,25 @@ class WorkflowRuntime:
     def workflow_definition(self):
         return self._definition
 
-    def create_run(
+    def preview_script(self, **kwargs: Any) -> Any:
+        return self.script_processing.preview(**kwargs)
+
+    def update_preview_scene(self, preview_id: str, scene_id: str, patch: Any) -> Any:
+        return self.script_processing.update_scene(preview_id, scene_id, patch)
+
+    def confirm_script_preview(self, preview_id: str) -> Any:
+        return self.script_processing.confirm(preview_id)
+
+    def get_script_version(self, script_version_id: str) -> Any:
+        return self.script_processing.version(script_version_id)
+
+    def compare_script_versions(self, first_id: str, second_id: str) -> dict[str, Any]:
+        return self.script_processing.compare(first_id, second_id)
+
+    def rollback_script_version(self, script_version_id: str, *, title: str | None = None) -> Any:
+        return self.script_processing.rollback(script_version_id, title=title)
+
+    def create_legacy_run(
         self,
         *,
         project_id: str,
@@ -85,16 +118,74 @@ class WorkflowRuntime:
         stop_after_step: str | None = None,
         defer_execution: bool = False,
     ) -> RuntimeResult:
+        """Compatibility helper for pre-O2 callers; not the default Run API."""
+
+        preview = self.preview_script(
+            project_id=project_id,
+            workspace_id=workspace_id,
+            project_name=project_name,
+            script_id=script_id,
+            title=title,
+            text=script,
+        )
+        version = self.confirm_script_preview(preview.id)
+        return self.create_run(
+            project_id=project_id,
+            script_version_id=version.id,
+            model_mode=model_mode,
+            idempotency_key=idempotency_key,
+            stop_after_step=stop_after_step,
+            defer_execution=defer_execution,
+        )
+
+    def create_run(
+        self,
+        *,
+        project_id: str,
+        script_version_id: str,
+        model_mode: str | None = None,
+        idempotency_key: str | None = None,
+        stop_after_step: str | None = None,
+        defer_execution: bool = False,
+    ) -> RuntimeResult:
+        script_version = self.repository.get_script_version(script_version_id)
+        if script_version is None:
+            raise WorkflowStepError(
+                ErrorCode.INVALID_INPUT,
+                f"unknown script version: {script_version_id}",
+            )
+        if script_version.project_id != project_id:
+            raise WorkflowStepError(
+                ErrorCode.INVALID_INPUT,
+                "script version does not belong to the requested project",
+            )
+        if script_version.status != "confirmed":
+            raise WorkflowStepError(
+                ErrorCode.INVALID_INPUT,
+                "only a confirmed script version can start a run",
+            )
         if model_mode and isinstance(self.model, FakeModel):
-            self.model.mode = model_mode
-        input_hash = content_hash({"script_id": script_id, "title": title, "script": script})
+            # A request-specific provider copy prevents one Run from changing
+            # the provider mode observed by another Run. Calls remain shared so
+            # offline tests can inspect the single provider boundary.
+            run_model = replace(self.model, mode=model_mode, calls=self.model.calls)
+            run_adapter = copy.copy(self.adapter)
+            setattr(run_adapter, "model", run_model)
+        else:
+            run_adapter = self.adapter
+        input_hash = content_hash(
+            {
+                "script_version_id": script_version.id,
+                "content_hash": script_version.content_hash,
+                "model_mode": model_mode or "default",
+            }
+        )
         version = self.repository.ensure_defaults(
             list(self._step_names),
             workflow_name=self._definition.name,
             workflow_version=self._definition.version,
             workflow_description=self._definition.description,
         )
-        self.repository.ensure_project(project_id, workspace_id, project_name)
         existing = self.repository.find_completed_by_fingerprint(project_id, version.id, input_hash)
         if existing is not None:
             self.repository.create_event(
@@ -106,13 +197,45 @@ class WorkflowRuntime:
         existing_run = self.repository.get_run(run_id)
         if existing_run is not None:
             return RuntimeResult(existing_run.id, existing_run.status)
+        confirmed_scenes = [
+            {
+                "scene_id": scene.scene_id,
+                "script_version_id": script_version.id,
+                "scene_no": scene.scene_no,
+                "title": scene.title,
+                "source_start": scene.source_start,
+                "source_end": scene.source_end,
+                "source_text": scene.source_text,
+                "evidence_ids": [
+                    stable_id(
+                        "evidence",
+                        run_id,
+                        script_version.script_id,
+                        scene.scene_id,
+                        scene.source_start,
+                        scene.source_end,
+                        scene.content_hash,
+                    )
+                ],
+                "schema_version": "scene.v1",
+            }
+            for scene in self.repository.get_scenes(script_version.id)
+        ]
+        if not confirmed_scenes:
+            raise WorkflowStepError(
+                ErrorCode.INVALID_INPUT,
+                "confirmed script version has no persisted scenes",
+            )
         context = {
             "run_id": run_id,
-            "script_id": script_id,
-            "title": title,
-            "script_text": script,
+            "script_id": script_version.script_id,
+            "script_version_id": script_version.id,
+            "parser_version": script_version.parser_version,
+            "title": script_version.title,
+            "script_text": script_version.content,
             "input_hash": input_hash,
             "revision": 1,
+            "confirmed_scenes": confirmed_scenes,
             "scenes": [],
             "facts": [],
             "evidence": [],
@@ -121,7 +244,9 @@ class WorkflowRuntime:
             "rejected_scene_ids": [],
             "approved_scene_ids": [],
             "step_artifacts": {},
+            "model_mode": model_mode,
         }
+        self._run_adapters[run_id] = run_adapter
         self.repository.create_run(
             run_id=run_id,
             project_id=project_id,
@@ -134,11 +259,17 @@ class WorkflowRuntime:
             correlation_id=stable_id("corr", run_id),
             context=context,
             step_names=self._step_names,
+            script_version_id=script_version_id,
         )
         input_artifact = self._create_artifact(
             run_id=run_id,
             artifact_type="script_input",
-            value={"script_id": script_id, "title": title, "text": script},
+            value={
+                "script_id": script_version.script_id,
+                "script_version_id": script_version.id,
+                "title": script_version.title,
+                "text": script_version.content,
+            },
             schema_version="script-input.v1",
             parents=[],
             metadata={"input_hash": input_hash},
@@ -190,6 +321,19 @@ class WorkflowRuntime:
             self._execute_step(run_id, step, context)
             run = self._require_run(run_id)
             context = dict(run.context_json or {})
+            fresh_step = self.repository.get_step(run_id, step.step_name)
+            if fresh_step and fresh_step.status not in {
+                StepStatus.SUCCEEDED.value,
+                StepStatus.SKIPPED.value,
+                StepStatus.WAITING_REVIEW.value,
+            }:
+                # Another worker owns the running Attempt. Do not advance the
+                # local loop and accidentally execute a downstream step.
+                return RuntimeResult(
+                    run_id,
+                    run.status,
+                    paused_for_review=run.status == RunStatus.WAITING_REVIEW.value,
+                )
             if stop_after_step == step.step_name:
                 raise SimulatedInterruption(f"simulated worker interruption after {step.step_name}")
             if run.status in {
@@ -210,6 +354,7 @@ class WorkflowRuntime:
 
     def _execute_step(self, run_id: str, step: StepExecutionModel, context: dict[str, Any]) -> None:
         step_name = step.step_name
+        self.metrics.increment("steps.started")
         input_snapshot = self._step_input_snapshot(step_name, context)
         input_hash = content_hash(input_snapshot)
         idem_key = stable_id(
@@ -230,6 +375,7 @@ class WorkflowRuntime:
                 {"step": step_name, "attempt_id": previous.id},
                 step_name=step_name,
             )
+            self.metrics.increment("steps.reused")
             artifact = self.repository.get_artifact(previous.output_artifact_id)
             if artifact and artifact.content:
                 prior_result = json.loads(artifact.content)
@@ -254,6 +400,8 @@ class WorkflowRuntime:
             id=attempt_id,
             step_id=step.step_id,
             run_id=run_id,
+            workflow_version_id=self._require_run(run_id).workflow_version_id,
+            script_version_id=self._require_run(run_id).script_version_id,
             attempt_no=attempt_no,
             input_snapshot=input_snapshot,
             output_artifact_id=None,
@@ -262,20 +410,41 @@ class WorkflowRuntime:
             idempotency_key=idem_key,
             status="running",
             error_type=None,
+            schema_version="attempt.v1",
         )
+        if attempt.id != attempt_id:
+            self.repository.create_event(
+                run_id,
+                "attempt.reused",
+                {"step": step_name, "attempt_id": attempt.id, "status": attempt.status},
+                step_name=step_name,
+            )
+            return
+        attempt_no = attempt.attempt_no
+        attempt_id = attempt.id
+        idem_key = attempt.idempotency_key
+        if step.current_attempt != attempt_no:
+            self.repository.update_step(step.id, current_attempt=attempt_no)
         external_call_id: str | None = None
         if step_name in {"extract_facts", "generate_storyboard", "revise_rejected_scenes"}:
             external_call_id = stable_id("external", run_id, step_name, attempt_no)
+            provider = getattr(self._adapter_for_run(run_id), "model", self.model)
             self.repository.create_external_call(
                 id=external_call_id,
                 run_id=run_id,
-                provider=getattr(self.model, "name", "unknown"),
+                provider=getattr(provider, "name", "unknown"),
                 operation=step_name,
+                attempt_no=attempt_no,
                 request_json={"step": step_name, "input_hash": input_hash},
                 response_json=None,
-                status="started",
+                status="submitted",
                 error_code=None,
                 idempotency_key=idem_key,
+                provider_request_id=None,
+                session_id=getattr(provider, "session_id", None),
+                nonce=stable_id("external-nonce", idem_key),
+                generation=1,
+                correlation_id=self._require_run(run_id).correlation_id,
             )
         self.repository.create_event(
             run_id,
@@ -284,9 +453,18 @@ class WorkflowRuntime:
             step_name=step_name,
         )
         try:
-            result = self._normalize(
-                self.adapter.validate(step_name, self.adapter.execute_step(step_name, context))
-            )
+            adapter = self._adapter_for_run(run_id)
+            with self.tracer.span(
+                "workflow.step",
+                {
+                    "run.id": run_id,
+                    "workflow.step": step_name,
+                    "attempt.id": attempt_id,
+                },
+            ):
+                provider_result = adapter.execute_step(step_name, context)
+            self._sync_provider_metadata(run_id, external_call_id, adapter)
+            result = self._normalize(adapter.validate(step_name, provider_result))
             previous_step = self._previous_step(step_name)
             if step_name == "validate_storyboard" and context.get("selective_retry_active"):
                 previous_step = "revise_rejected_scenes"
@@ -325,6 +503,9 @@ class WorkflowRuntime:
                 {"step": step_name, "artifact_id": artifact.id},
                 step_name=step_name,
             )
+            self.metrics.increment("steps.succeeded")
+            if external_call_id:
+                self.metrics.increment("external_calls.succeeded")
             self._checkpoint(run_id, step_name, context, [artifact.id])
             if step_name == "wait_for_human_review":
                 self._create_reviews_for_context(run_id, context, artifact.id)
@@ -341,6 +522,9 @@ class WorkflowRuntime:
                     run_id, RunStatus.WAITING_REVIEW, reason="selective_retry_review"
                 )
         except UnknownExternalCall as exc:
+            self.metrics.increment("steps.unknown")
+            self.metrics.increment("external_calls.unknown")
+            self._sync_provider_metadata(run_id, external_call_id, adapter)
             if external_call_id:
                 self.repository.update_external_call(
                     external_call_id,
@@ -368,6 +552,9 @@ class WorkflowRuntime:
             )
             self._set_run_status(run_id, RunStatus.NEEDS_RECOVERY, reason="external_result_unknown")
         except WorkflowStepError as exc:
+            self.metrics.increment("steps.failed")
+            self.metrics.increment(f"errors.{exc.code.value}")
+            self._sync_provider_metadata(run_id, external_call_id, adapter)
             if exc.code == ErrorCode.TIMEOUT and external_call_id:
                 # A provider timeout cannot prove that the remote side did not
                 # execute. Preserve the attempt and require reconciliation.
@@ -396,6 +583,8 @@ class WorkflowRuntime:
                     step_name=step_name,
                 )
                 self._set_run_status(run_id, RunStatus.NEEDS_RECOVERY, reason="timeout_unknown")
+                self.metrics.increment("steps.unknown")
+                self.metrics.increment("external_calls.unknown")
                 return
             if external_call_id:
                 self.repository.update_external_call(
@@ -420,6 +609,9 @@ class WorkflowRuntime:
             self.repository.update_run(run_id, error_code=exc.code.value, error_message=str(exc))
             self._set_run_status(run_id, RunStatus.FAILED, reason=exc.code.value)
         except Exception as exc:  # pragma: no cover - defensive boundary
+            self.metrics.increment("steps.failed")
+            self.metrics.increment("errors.unexpected_error")
+            self._sync_provider_metadata(run_id, external_call_id, adapter)
             if external_call_id:
                 self.repository.update_external_call(
                     external_call_id, status="failed", error_code=ErrorCode.UNEXPECTED_ERROR.value
@@ -571,6 +763,223 @@ class WorkflowRuntime:
         self._set_run_status(run_id, RunStatus.QUEUED, reason="selective_step_retry")
         return self.execute_run(run_id)
 
+    def reconcile_external_call(
+        self,
+        call_id: str,
+        *,
+        outcome: str,
+        provider_request_id: str | None,
+        nonce: str,
+        generation: int,
+        session_id: str | None = None,
+        result: Any | None = None,
+        error_code: str | None = None,
+        actor: str = "operator",
+    ) -> RuntimeResult:
+        """Confirm an unknown provider call without blindly replaying it."""
+
+        call = self.repository.get_external_call(call_id)
+        if call is None:
+            raise KeyError(call_id)
+        run = self._require_run(call.run_id)
+        session_id = session_id or call.session_id
+        normalized_result: Any = result if result is not None else {}
+        if outcome == "succeeded":
+            if result is None:
+                raise WorkflowStepError(
+                    ErrorCode.INVALID_INPUT,
+                    "a succeeded reconciliation requires the provider result",
+                )
+            adapter = self._adapter_for_run(call.run_id)
+            try:
+                normalized_result = self._normalize(adapter.validate(call.operation, result))
+            except WorkflowStepError:
+                raise
+            except Exception as exc:
+                raise WorkflowStepError(
+                    ErrorCode.SCHEMA_VALIDATION_FAILED,
+                    f"reconciled provider result failed validation: {exc}",
+                ) from exc
+        try:
+            reconcile = (
+                self.repository.begin_external_reconciliation
+                if outcome == "succeeded"
+                else self.repository.reconcile_external_call
+            )
+            reconciled, duplicate = reconcile(
+                call_id,
+                outcome=outcome,
+                provider_request_id=provider_request_id,
+                session_id=session_id,
+                nonce=nonce,
+                generation=generation,
+                response_json=normalized_result,
+                error_code=error_code,
+            )
+        except ContractViolation as exc:
+            self.repository.create_event(
+                call.run_id,
+                "external_call.stale_callback_rejected",
+                {"external_call_id": call_id, "reason": str(exc)},
+                actor=actor,
+            )
+            raise
+        if duplicate:
+            self.repository.create_event(
+                call.run_id,
+                "external_call.duplicate_receipt",
+                {"external_call_id": call_id, "outcome": outcome},
+                actor=actor,
+            )
+            return RuntimeResult(
+                run.id,
+                run.status,
+                paused_for_review=run.status == RunStatus.WAITING_REVIEW.value,
+            )
+
+        if outcome == "succeeded":
+            try:
+                self._commit_reconciled_external_result(reconciled, normalized_result)
+                self.repository.finalize_external_reconciliation(
+                    call_id, outcome=outcome, error_code=error_code
+                )
+            except Exception as exc:
+                self.repository.create_event(
+                    run.id,
+                    "external_call.local_commit_failed",
+                    {"external_call_id": call_id, "error_type": type(exc).__name__},
+                    actor=actor,
+                )
+                raise WorkflowStepError(
+                    ErrorCode.PERSISTENCE_ERROR,
+                    "provider result was fenced but local commit failed; "
+                    "reconciliation remains required",
+                ) from exc
+            self.repository.create_event(
+                run.id,
+                "external_call.reconciled",
+                {"external_call_id": call_id, "outcome": outcome},
+                actor=actor,
+            )
+            current = self._require_run(run.id)
+            if current.status == RunStatus.NEEDS_RECOVERY.value:
+                self._set_run_status(run.id, RunStatus.QUEUED, reason="external_reconciled")
+            return self.execute_run(run.id)
+
+        step = self.repository.get_step(run.id, call.operation)
+        attempt = next(
+            (
+                item
+                for item in self.repository.get_attempts(run.id)
+                if step is not None
+                and item.step_id == step.step_id
+                and item.attempt_no == call.attempt_no
+            ),
+            None,
+        )
+        final_error = error_code or ErrorCode.EXTERNAL_RESULT_UNKNOWN.value
+        if attempt is not None:
+            self.repository.update_attempt(
+                attempt.id,
+                status="failed",
+                error_type=final_error,
+                error_message="provider reconciliation confirmed no successful result",
+                finished_at=utcnow(),
+            )
+        if step is not None and step.status == StepStatus.UNKNOWN.value:
+            self._set_step(step.id, StepStatus.FAILED, error_code=final_error, finished_at=utcnow())
+        self.repository.update_run(
+            run.id,
+            error_code=final_error,
+            error_message="provider reconciliation confirmed no successful result",
+        )
+        self.repository.create_event(
+            run.id,
+            "external_call.reconciled",
+            {"external_call_id": call_id, "outcome": outcome},
+            actor=actor,
+        )
+        if self._require_run(run.id).status == RunStatus.NEEDS_RECOVERY.value:
+            self._set_run_status(run.id, RunStatus.FAILED, reason="external_reconciled_failure")
+        return RuntimeResult(run.id, RunStatus.FAILED.value)
+
+    def _commit_reconciled_external_result(self, call: Any, result: Any) -> None:
+        step = self.repository.get_step(call.run_id, call.operation)
+        if step is None:
+            raise WorkflowStepError(
+                ErrorCode.INVALID_INPUT, "external call references an unknown step"
+            )
+        attempt = next(
+            (
+                item
+                for item in self.repository.get_attempts(call.run_id)
+                if item.step_id == step.step_id and item.attempt_no == call.attempt_no
+            ),
+            None,
+        )
+        if attempt is None:
+            raise WorkflowStepError(ErrorCode.PERSISTENCE_ERROR, "external call attempt is missing")
+        if attempt.status == "succeeded":
+            return
+        if step.status == StepStatus.UNKNOWN.value:
+            self._set_step(step.id, StepStatus.QUEUED, error_code=None)
+            self._set_step(step.id, StepStatus.RUNNING, started_at=utcnow())
+        run = self._require_run(call.run_id)
+        context = dict(run.context_json or {})
+        previous_step = self._previous_step(call.operation)
+        artifact = self._create_artifact(
+            run_id=call.run_id,
+            artifact_type=call.operation,
+            value=result,
+            schema_version=f"{call.operation}.v1",
+            parents=[context.get("step_artifacts", {}).get(previous_step)] if previous_step else [],
+            metadata={"attempt_id": attempt.id, "reconciled": True},
+        )
+        context = self._apply_step_result(call.operation, result, context, call.run_id)
+        context.setdefault("step_artifacts", {})[call.operation] = artifact.id
+        self.repository.update_run(
+            call.run_id,
+            context_json=context,
+            current_step=self._next_step(call.operation),
+        )
+        self.repository.update_attempt(
+            attempt.id,
+            status="succeeded",
+            output_artifact_id=artifact.id,
+            finished_at=utcnow(),
+        )
+        self._set_step(
+            step.id,
+            StepStatus.SUCCEEDED,
+            output_artifact_id=artifact.id,
+            finished_at=utcnow(),
+            error_code=None,
+        )
+        self.repository.create_event(
+            call.run_id,
+            "step.succeeded",
+            {"step": call.operation, "artifact_id": artifact.id, "reconciled": True},
+            step_name=call.operation,
+        )
+        self._checkpoint(call.run_id, call.operation, context, [artifact.id])
+
+    def _sync_provider_metadata(
+        self, run_id: str, external_call_id: str | None, adapter: WorkflowAdapter
+    ) -> None:
+        if external_call_id is None:
+            return
+        provider = getattr(adapter, "model", adapter)
+        metadata = getattr(provider, "last_call_metadata", None)
+        if not isinstance(metadata, ProviderCallMetadata):
+            return
+        self.repository.update_external_call(
+            external_call_id,
+            provider_request_id=metadata.provider_request_id,
+            session_id=metadata.session_id,
+            nonce=metadata.nonce,
+            generation=metadata.generation,
+        )
+
     def pause(self, run_id: str) -> RuntimeResult:
         run = self._require_run(run_id)
         if run.status in {RunStatus.COMPLETED.value, RunStatus.CANCELLED.value}:
@@ -623,6 +1032,18 @@ class WorkflowRuntime:
         for step in self.repository.get_steps(run_id):
             if step.status == StepStatus.RUNNING.value:
                 self.repository.update_step(step.id, status=StepStatus.PENDING.value)
+        review_step = self.repository.get_step(run_id, "wait_for_human_review")
+        if review_step and review_step.status == StepStatus.WAITING_REVIEW.value:
+            # A process can stop immediately after the review task and run
+            # status are durably written. Recovery must preserve that gate;
+            # it must not transiently relabel the run as running and make an
+            # approval attempt look like an illegal transition.
+            self.repository.create_event(
+                run_id,
+                "run.recovered",
+                {"checkpoint_id": checkpoint.id, "sequence_no": checkpoint.sequence_no},
+            )
+            return RuntimeResult(run_id, RunStatus.WAITING_REVIEW.value, paused_for_review=True)
         if run.status != RunStatus.NEEDS_RECOVERY.value:
             self._set_run_status(run_id, RunStatus.NEEDS_RECOVERY, reason="recovery_requested")
         self._set_run_status(run_id, RunStatus.QUEUED, reason="checkpoint_loaded")
@@ -672,14 +1093,45 @@ class WorkflowRuntime:
     ) -> dict[str, Any]:
         context = dict(context)
         if step_name == "split_script":
-            context["scenes"] = result
+            script_version_id = context.get("script_version_id")
+            normalized_scenes: list[dict[str, Any]] = []
             evidence: list[dict[str, Any]] = []
             for scene in result:
+                scene_model = Scene.model_validate(scene).model_copy(
+                    update={"script_version_id": script_version_id}
+                )
+                scene = scene_model.model_dump(mode="json")
+                # Evidence is a run-scoped projection of a confirmed scene.
+                # Preview evidence IDs are never reused as durable run evidence.
+                evidence_id = stable_id(
+                    "evidence",
+                    run_id,
+                    context["script_id"],
+                    scene["scene_id"],
+                    scene["source_start"],
+                    scene["source_end"],
+                    content_hash(scene["source_text"]),
+                )
+                scene["evidence_ids"] = [evidence_id]
+                normalized_scenes.append(scene)
+                self.repository.create_scene(
+                    id=stable_id("scene-record", script_version_id, scene["scene_id"]),
+                    script_version_id=script_version_id,
+                    scene_id=scene["scene_id"],
+                    scene_no=scene["scene_no"],
+                    title=scene["title"],
+                    source_start=scene["source_start"],
+                    source_end=scene["source_end"],
+                    source_text=scene["source_text"],
+                    content_hash=content_hash(scene["source_text"]),
+                    schema_version=scene.get("schema_version", "scene.v1"),
+                )
                 source_start, source_end = scene["source_start"], scene["source_end"]
                 for evidence_id in scene["evidence_ids"]:
                     entry = Evidence(
                         evidence_id=evidence_id,
                         script_id=context["script_id"],
+                        script_version_id=script_version_id,
                         scene_id=scene["scene_id"],
                         source_start=source_start,
                         source_end=source_end,
@@ -690,25 +1142,45 @@ class WorkflowRuntime:
                         id=entry.evidence_id,
                         run_id=run_id,
                         script_id=entry.script_id,
+                        script_version_id=entry.script_version_id,
                         scene_id=entry.scene_id,
                         source_start=entry.source_start,
                         source_end=entry.source_end,
                         source_text=entry.source_text,
                         content_hash=entry.content_hash,
+                        schema_version=entry.schema_version,
                     )
                     evidence.append(entry.model_dump(mode="json"))
+            context["scenes"] = normalized_scenes
             context["evidence"] = evidence
         elif step_name == "extract_facts":
-            context["facts"] = result
+            context["facts"] = [
+                Fact.model_validate(item)
+                .model_copy(update={"script_version_id": context.get("script_version_id")})
+                .model_dump(mode="json")
+                for item in result
+            ]
         elif step_name == "generate_storyboard":
-            context["shots"] = result
+            context["shots"] = [
+                Shot.model_validate(item)
+                .model_copy(update={"script_version_id": context.get("script_version_id")})
+                .model_dump(mode="json")
+                for item in result
+            ]
         elif step_name == "validate_storyboard":
             context["storyboard"] = result
         elif step_name == "revise_rejected_scenes":
             old_shots = {shot["scene_id"]: shot for shot in context.get("shots", [])}
-            old_shots.update({shot["scene_id"]: shot for shot in result})
+            old_shots.update(
+                {
+                    shot["scene_id"]: Shot.model_validate(shot)
+                    .model_copy(update={"script_version_id": context.get("script_version_id")})
+                    .model_dump(mode="json")
+                    for shot in result
+                }
+            )
             context["shots"] = list(old_shots.values())
-        hook = getattr(self.adapter, "apply_step_result", None)
+        hook = getattr(self._adapter_for_run(run_id), "apply_step_result", None)
         if callable(hook):
             context = hook(step_name, result, context, run_id=run_id)
             if not isinstance(context, dict):
@@ -718,9 +1190,9 @@ class WorkflowRuntime:
     def _step_input_snapshot(self, step_name: str, context: dict[str, Any]) -> dict[str, Any]:
         keys = {
             "prepare_input": ["script_id", "title", "script_text"],
-            "split_script": ["script_id", "script_text"],
-            "build_source_index": ["scenes"],
-            "extract_facts": ["script_text", "scenes"],
+            "split_script": ["script_id", "script_version_id", "script_text", "confirmed_scenes"],
+            "build_source_index": ["script_version_id", "scenes"],
+            "extract_facts": ["script_version_id", "script_text", "scenes"],
             "validate_facts": ["facts", "evidence"],
             "generate_storyboard": ["script_text", "scenes", "facts", "revision"],
             "validate_storyboard": ["shots", "scenes", "evidence", "revision"],
@@ -778,6 +1250,8 @@ class WorkflowRuntime:
         return self.repository.create_artifact(
             id=artifact_id,
             run_id=run_id,
+            workflow_version_id=(self._require_run(run_id).workflow_version_id if run_id else None),
+            script_version_id=(self._require_run(run_id).script_version_id if run_id else None),
             artifact_type=artifact_type,
             content_hash=content_hash(value),
             schema_version=schema_version,
@@ -889,9 +1363,18 @@ class WorkflowRuntime:
     def _call_adapter_context_hook(
         self, run_id: str, hook_name: str, context: dict[str, Any]
     ) -> dict[str, Any]:
-        hook = getattr(self.adapter, hook_name)
+        hook = getattr(self._adapter_for_run(run_id), hook_name)
         result = hook(dict(context))
         if not isinstance(result, dict):
             raise TypeError(f"workflow adapter {hook_name}() must return a context dict")
         self.repository.update_run(run_id, context_json=result)
         return result
+
+    def _adapter_for_run(self, run_id: str) -> WorkflowAdapter:
+        adapter = self._run_adapters.get(run_id)
+        if adapter is not None:
+            return adapter
+        # A new process uses its explicitly configured provider. The optional
+        # FakeModel mode is request-scoped and is not silently re-applied during
+        # a later retry or recovery command.
+        return self.adapter
