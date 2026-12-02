@@ -74,7 +74,7 @@ Control Plane 是平台的管理入口，负责：
 - 创建、批准和拒绝 ReviewTask；
 - 查询 Error Inbox；
 - 导出 JSON、CSV 和 HTML；
-- 提供 REST API、CLI 和 O8-L2 `OPC Studio` 本地管理台；支持 Evidence 高亮、Diff、批量审核和本地交付资料包。
+- 提供 REST API、CLI 和 O8-L1～O8-L3 `OPC Studio` 本地管理台；支持 Evidence 高亮、Diff、批量审核、本地交付资料包和只读 Materials 资料页。
 
 Control Plane 不直接执行模型业务逻辑，而是调用 Runtime。
 

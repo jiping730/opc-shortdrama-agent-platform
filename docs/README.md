@@ -31,6 +31,7 @@
 ## 工程交付
 
 - [security-scanning.md](security-scanning.md)：脱敏、`.env`、secret scanning 和 Git 提交检查。
+- [dependency-license-review.md](dependency-license-review.md)：O0 直接依赖、可选依赖和参考资产的许可证复核边界。
 - [o0-public-release-audit.md](o0-public-release-audit.md)：O0 公开发布审计证据、当前发现和剩余关闭动作。
 - [o6-security.md](o6-security.md)：O6 身份、权限、Secret 和审计的本地实现与使用方式。
 - [o7-provider-quality.md](o7-provider-quality.md)：O7-L4 Provider usage、成本校准、延迟分位数和长期质量 Baseline 的边界与验收方式。

@@ -40,7 +40,7 @@ Runtime v1 已具备：
 - Checkpoint、进程重启恢复、幂等和局部重试；
 - 人工审核暂停、场景级拒绝与修订；
 - SQLite 本地模式、PostgreSQL 配置模式和 Alembic 首迁移；
-- FakeModel 离线演示、REST API、CLI、O8-L1/O8-L2 本地管理台和 JSON/CSV/HTML/ZIP 资料包导出；
+- FakeModel 离线演示、REST API、CLI、O8-L1/O8-L2/O8-L3 本地管理台和 JSON/CSV/HTML/ZIP 资料包导出；
 - `WorkflowAdapter`、`ModelProvider`、`ToolRegistry`、Artifact Store 和本地队列扩展点。
 
 `script-to-shotlist` 仅作为 Runtime 扩展边界的离线测试样例，不属于当前 OPC 第一版公开产品范围。
@@ -59,7 +59,7 @@ Runtime v1 已具备：
 | 模型 | 默认 FakeModel；可选官方 Anthropic SDK Adapter |
 | 工具 | 统一注册、Schema、超时、重试、幂等和审计边界 |
 | 存储 | SQLite / PostgreSQL；本地 Artifact Store；预留 S3/MinIO 接口 |
-| 入口 | FastAPI REST API、CLI、O8-L2 `OPC Studio` 本地管理台 |
+| 入口 | FastAPI REST API、CLI、O8-L1～O8-L3 `OPC Studio` 本地管理台 |
 | 可观测性 | Run/Step/Attempt 时间线、ToolCall、ModelCall、ExternalCall 和 RunEvent |
 | 评测治理 | Golden Dataset、离线 Scorer、Evidence/场景指标、Provider usage、成本校准、延迟分位数和本地质量 Baseline |
 
@@ -153,7 +153,7 @@ py -3.9 -m uvicorn agent_platform.api:app --reload
 
 macOS/Linux 将 `py -3.9` 替换为 `python3` 即可。
 
-打开 <http://localhost:8000/> 可进入 O8-L2 `OPC Studio` 本地管理台。页面以项目、剧本 Preview/Confirm、Run 时间线、Attempt、Evidence 高亮、审核 Diff、工件、Error Inbox 和交付资料包为中心，不是聊天首页。
+打开 <http://localhost:8000/> 可进入 O8-L1～O8-L3 `OPC Studio` 本地管理台。页面以项目、剧本 Preview/Confirm、Run 时间线、Attempt、Evidence 高亮、审核 Diff、Materials 只读资料、工件、Error Inbox 和交付资料包为中心，不是聊天首页。
 
 ### Docker + PostgreSQL
 

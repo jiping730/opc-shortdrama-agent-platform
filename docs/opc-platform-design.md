@@ -565,6 +565,7 @@ GET  /api/v1/runs/{run_id}/events
 GET  /api/v1/runs/{run_id}/artifacts
 GET  /api/v1/runs/{run_id}/reviews
 GET  /api/v1/runs/{run_id}/source
+GET  /api/v1/runs/{run_id}/materials
 GET  /api/v1/runs/{run_id}/attempt-diff
 GET  /api/v1/runs/{run_id}/review-diff
 POST /api/v1/runs/{run_id}/reviews/batch
@@ -730,7 +731,7 @@ ReviewTask、意见、审批人和版本进入持久化模型，不只写在前�
 
 外部调用结果不明确时暂停并对账，不以重试换取表面成功率。
 
-## 19. 当前冻结状态（O5-L / O5-P / O6-L / O6-P / O7-L4 / O8-L1 / O8-L2）
+## 19. 当前冻结状态（O5-L / O5-P / O6-L / O6-P / O7-L4 / O8-L1 / O8-L2 / O8-L3）
 
 O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当前实现应按以下口径理解：
 
