@@ -27,6 +27,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 - O5-L（本地验收）已通过并冻结，可以进入 O6；SQLite/数据库队列 Contract、隔离 PostgreSQL 进程接管、MinIO/备份恢复和 Prometheus/Alertmanager/OTel 基础演练已有证据。O5-P（生产就绪验收）因当前没有服务器而延期，包含长期 Worker、长期 Outbox、日志归档和跨主机运维，详见 [O5 真实演练报告](docs/o5-real-drill-report.md)。
 - O6-L（本地安全验收）已通过并冻结：Bearer Token、Workspace/RBAC、跨 Workspace 隔离、Secret 轮换、审计哈希链、API/CLI、Artifact、Tool 和 Workflow publish 授权已通过 10 项 Contract 门禁；O6-P 的 TLS/CSRF、外部 IdP、生产 Secret Manager 和脱敏导出延期。
 - O7-L1（离线评测数据 Contract）已通过：新增脱敏虚构 Golden Case、期望场景/事实/Evidence/Shot 规则、模型/Prompt/Schema/Parser/Workflow 版本、稳定 Case ID、确定性 fingerprint 和可序列化评测 Receipt；Scorer、Baseline、成本指标和真实模型评测尚未开始。
+- O7-L2（离线 Scorer 与回归 Receipt）已通过：支持结构化输出校验、Evidence coverage/recall、场景完整率、Fact coverage、质量分、Baseline delta 和确定性回归 Receipt；FakeModel/真实 Provider 结果适配、Token/耗时/成本指标仍延期。
 
 Runtime v1 已具备：
 
@@ -321,7 +322,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-本次离线全量基线为 `116 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `124 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
 
 也可以使用仓库内的 Makefile：
 
@@ -366,7 +367,7 @@ make run
 - 当前已提供 O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和资源授权；仍未提供生产级 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出、多租户、复杂计费以及 O5-P 生产级多 Worker 故障接管和长期 Outbox 运维。
 - 不实现真实视频、图片或音频生成。
 
-后续路线是进入 O7-L2，基于已冻结的离线 Dataset Contract 实现结构化 Scorer 和回归 Receipt；服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，最后再决定是否引入分布式部署。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
+后续路线是进入 O7-L3，补齐 FakeModel/Runtime 结果适配以及 Token、耗时、成本、重试和人工修改率的本地指标；服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，最后再决定是否引入分布式部署。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
 
 ## 安全与 Git 交付
 

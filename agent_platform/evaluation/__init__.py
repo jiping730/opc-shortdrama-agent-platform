@@ -14,6 +14,15 @@ from .datasets import (
     load_dataset,
     serialize_dataset,
 )
+from .scorer import (
+    EvaluationScore,
+    EvaluationScoreIssue,
+    RegressionReceipt,
+    SceneScore,
+    ScoreThresholds,
+    build_regression_receipt,
+    score_case,
+)
 
 __all__ = [
     "EvalCase",
@@ -28,4 +37,11 @@ __all__ = [
     "EvaluationReceipt",
     "load_dataset",
     "serialize_dataset",
+    "EvaluationScore",
+    "EvaluationScoreIssue",
+    "RegressionReceipt",
+    "SceneScore",
+    "ScoreThresholds",
+    "build_regression_receipt",
+    "score_case",
 ]

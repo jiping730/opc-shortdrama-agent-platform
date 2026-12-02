@@ -15,7 +15,7 @@
 | O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
 | O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
 | O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
-| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1 离线数据 Contract 已通过；Scorer/Baseline/真实模型评测延期 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | O7-L1/O7-L2 离线 Contract 已通过；成本、真实模型和长期质量基线延期 |
 | O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
 
 不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
@@ -337,7 +337,37 @@ py -3.9 -m ruff format --check .
 
 5 个跳过项是未配置 `STAGE2_POSTGRES_URL`、`POSTGRES_TEST_DATABASE_URL` 或 `S3_TEST_*` 的既有真实服务专项；O7-L1 本身不依赖这些服务。
 
-O7-L1 已通过，允许进入 O7-L2 设计和实现。O7-L2 才负责读取 Dataset 执行结构化 Scorer、Evidence 覆盖率、场景完整率和回归 Receipt；在 O7-L2 通过前，不得宣称平台已经具备模型质量评测、成本评估或真实 Provider 回归能力。真实模型评测仍需显式配置和隔离环境，不进入默认离线门禁。
+O7-L1 已通过，随后进入 O7-L2。O7-L2 的结果见下节；真实模型评测仍需显式配置和隔离环境，不进入默认离线门禁。
+
+## O7-L2 当前验收（离线 Scorer、覆盖率和回归 Receipt 已通过）
+
+O7-L2 在 O7-L1 的 Golden Dataset 上实现确定性的离线 Scorer，不调用 ModelProvider、不访问网络、不写数据库。它只对候选 Shot/Fact 做结构化质量判断和回归决策，不能被解读为真实模型质量或生产成本评估。
+
+已形成的实现证据：
+
+- `agent_platform/evaluation/scorer.py`：`score_case()`、`EvaluationScore`、`EvaluationScoreIssue`、`SceneScore`、`ScoreThresholds`、`RegressionReceipt` 和 `build_regression_receipt()`；
+- `agent_platform/evaluation/__init__.py`：公开评测 Contract 与 Scorer 入口；
+- `tests/gates/test_o7_l2_scorer_gate.py`：8 项门禁，覆盖完整候选、Evidence 错误、Schema/规则错误、Fingerprint、版本隔离、回归通过/失败、Receipt 序列化和未知字段拒绝；
+- 不新增数据库迁移、API、CLI 或外部服务依赖。
+
+指标定义固定为：
+
+- `evidence_coverage`：有至少一个合法、同场景 Golden Evidence 的有效 Shot 数 / 候选 Shot 总数；
+- `expected_evidence_recall`：被有效 Shot 引用的不同 Golden Evidence 数 / Golden Evidence 总数；
+- `scene_completeness`：达到 `minimum_shots_per_scene` 的场景数 / Golden 场景总数；
+- `fact_coverage`：场景、类型、规范化事实值和 Evidence 集合均匹配的 Golden Fact 数 / Golden Fact 总数；
+- `quality_score`：`0.2 × structure_valid + 0.3 × evidence_coverage + 0.3 × scene_completeness + 0.2 × fact_coverage`；
+- 回归 Receipt：按显式阈值判断质量、Evidence、场景、事实和非法项，并与 Baseline 的质量分计算确定性 delta。
+
+O7-L2 完成门槛：
+
+- 完整离线候选能得到 `1.0` Evidence coverage、`1.0` 场景完整率和通过 Receipt；
+- 非法 Schema、未知 Evidence、跨场景 Evidence、缺失场景和不允许 Shot 类型都变成结构化 issue；
+- Baseline 缺失时记录 `baseline_not_available`，不伪造回归结论；
+- 有 Baseline 且质量下降超过阈值时 Receipt 为 `failed`；
+- score 和 Receipt 可 JSON round-trip，重复输入生成相同 candidate fingerprint 和 receipt_id。
+
+O7-L2 已通过后，下一步才是 O7-L3：FakeModel/Runtime 结果适配、成本/延迟/重试指标和真实 Provider 的显式隔离评测。当前仍不得宣称已经完成真实模型质量、成本、降级或生产基线能力。
 
 ## 阶段 1 当前验收
 

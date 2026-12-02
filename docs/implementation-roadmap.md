@@ -553,19 +553,22 @@ O7-L1 通过证据为 `tests/gates/test_o7_l1_contract_gate.py` 的 12 项门禁
 - 可以把 Contract 验证结果序列化为 Receipt，供后续 Scorer 和报告使用；
 - 公开样例不依赖公司数据、内部路径、账号、密钥或外部服务。
 
-### 10.4 O7-L2 下一步：Scorer 与离线回归
+### 10.4 O7-L2 已完成：离线 Scorer 与回归 Receipt
 
-O7-L2 才实现：
+O7-L2 已新增 `agent_platform/evaluation/scorer.py`，读取 O7-L1 Dataset Contract 并执行：
 
-- 读取 O7-L1 Dataset Contract，执行结构化 Schema、场景、Evidence 和字段规则评分；
-- 记录结构化成功率、Evidence 覆盖率、场景完整率和人工修改率；
-- 形成可比较的 Baseline、回归 Receipt 和本地 HTML/JSON 报告；
-- 将 FakeModel 离线回归纳入默认门禁；
-- 真实模型测试保持显式 opt-in，只在隔离环境执行。
+- Shot/Fact Pydantic Schema 校验和结构化 issue；
+- 同场景 Evidence 校验、Evidence coverage 和 expected Evidence recall；
+- 按 Golden Scene 的最小 Shot 数计算场景完整率；
+- 按场景、类型、规范化值和 Evidence 集合计算 Fact coverage；
+- 固定权重质量分：结构 20%、Evidence coverage 30%、场景完整率 30%、Fact coverage 20%；
+- 显式阈值、Baseline quality delta 和可 JSON round-trip 的 Regression Receipt。
 
-O7-L2 未完成前，不得声称已经支持模型质量、成本、延迟、降级或真实 Provider 回归评估。
+O7-L2 的离线入口是 `score_case()` 和 `build_regression_receipt()`。非法输出不直接中断评测，而是进入 `EvaluationScore.issues`；缺少 Baseline 时使用 `baseline_not_available`，不会伪造回归结论。其 8 项专项门禁覆盖完整候选、错误 Evidence、Schema、版本隔离、回归失败和 Receipt 稳定性。
 
-### 10.5 O7 长期完成门槛
+O7-L2 不调用 FakeModel、真实 Provider 或外部服务，也不采集 Token、耗时、成本和人工修改率；这些进入 O7-L3。
+
+### 10.5 O7-L3 及长期完成门槛
 
 - 每次模型、Prompt 或 Schema 变更都有可追溯评测报告；
 - 质量指标和 Evidence 规则达到预设阈值；
