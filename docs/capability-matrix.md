@@ -188,6 +188,8 @@ O5-L/O6-L 的本地 Contract 已完成；以下剩余能力完成后，才适合
 
 ### P4 产品化和更多工作流
 
+当前 O8-L3 仅完成“只读创作资料投影”的 Contract 与门禁规划，尚未进入实现；独立边界见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。
+
 最后再扩展业务范围：
 
 - 管理台增加 Evidence 高亮、Attempt Diff、审核 Diff 和错误收件箱操作；

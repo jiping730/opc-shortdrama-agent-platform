@@ -365,6 +365,7 @@ make run
 - [security-scanning.md](docs/security-scanning.md)：脱敏、secret scanning 和 Git 交付检查。
 - [o6-security.md](docs/o6-security.md)：O6 身份、权限、Secret 和审计的本地实现与使用方式。
 - [o8-l2-freeze.md](docs/o8-l2-freeze.md)：O8-L2 本地人工演示、资料包 hash 核对、冻结结论和后续入口条件。
+- [o8-l3-contract-and-gates.md](docs/o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、独立门禁和进入条件（规划中）。
 
 受保护参考资产始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
 

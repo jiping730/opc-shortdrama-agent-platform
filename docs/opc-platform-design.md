@@ -746,6 +746,7 @@ O5 的设计边界已经拆分为本地验收和生产就绪两个层次。当�
 10. 在 O5-P/O6-P 和真实 Provider 生产质量验收完成前，不能把平台描述为生产级企业平台。
 11. O8-L1 已完成本地 `OPC Studio`、项目读模型、Run/Review/Evidence/Artifact/Error Inbox 展示和 JSON/CSV/HTML HTTP 导出；
 12. O8-L2 已完成 Evidence 原文高亮、Attempt/Review Diff、Run 内批量审核和带哈希 Manifest 的本地 ZIP 资料包；冻结证据见 [o8-l2-freeze.md](o8-l2-freeze.md)。更多工作流、多人会签、生产对象存储和生产前端仍未完成。
+13. O8-L3 当前仅规划 `materials.v1` 只读创作资料投影，尚未编码；其独立 Contract、权限、Evidence lineage 和 C0～C7 门禁见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。
 
 真实演练环境清理后，不能把“历史通过证据”误写成“当前环境可立即复现”。重新演练必须使用独立 Compose project、磁盘空间预检和不默认构建的启动方式。
 

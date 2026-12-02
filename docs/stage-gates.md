@@ -514,6 +514,18 @@ O8-L2 人工演示已完成并冻结：`run_8e80e32fdf737724` 最终为 `complet
 
 O8-L2 的限制：批量审核仍是同一 Run 内的本地同步操作，不提供多人会签、复杂审批策略或跨 Run 事务；资料包仍依赖本地 Artifact 内容和同步导出，不提供生产对象存储、脱敏策略、分页/流式大文件导出或长期归档；更多工作流、人物/场景/道具表、生产前端和 O5-P/O6-P 仍延期。下一阶段只能在冻结基础上为 O8-L3 或生产专项单独写 Contract 和门禁，不能继续向 O8-L2 追加范围。
 
+## O8-L3 Contract 规划（尚未开始实现）
+
+O8-L3 不直接进入第二条 Workflow。当前只规划“只读创作资料投影”子批次：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成 `materials.v1`，供管理台查看人物、场景、地点、道具和镜头。
+
+规划文档为 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)，其中已明确：
+
+- 只接受 `completed` Run，所有结果必须回溯到当前 ScriptVersion 和 Evidence；
+- 只新增 `GET /api/v1/runs/{run_id}/materials`，不新增写操作、不改 Runtime、不建独立人物表；
+- 采用确定性 ID、排序和 `projection_hash`，重复读取不得写数据库或产生事件；
+- C0～C7 独立门禁覆盖范围、Schema、Evidence/lineage、Run 状态、只读幂等、权限脱敏、管理台和人工演示；
+- 进入编码前必须先让 C0～C2 的 Contract/纯函数测试通过；当前不得把 O8-L3 写成已支持能力。
+
 ## 阶段 1 当前验收
 
 已形成的证据：

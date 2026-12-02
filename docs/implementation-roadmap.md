@@ -620,6 +620,12 @@ O8-L2 仍只面向本地 `script-to-storyboard`，不改变 Runtime 状态机和
 
 O8-L2 不包含多人会签、跨 Run 事务、生产对象存储、脱敏导出治理、分页/流式大文件、人物/场景/道具资料表和第二业务工作流。这些能力必须在 O8-L3 或生产专项中分别定义 Contract，不得由 O8-L2 的本地实现代替。
 
+### 11.0.2 O8-L3 规划中：只读创作资料投影
+
+O8-L3 当前只完成独立 Contract 和门禁规划，尚未实现。首个子批次暂定为只读 `materials.v1` 投影：从已完成 Run 的 Scene、Fact、Shot 和最终 Storyboard 生成稳定的人物、场景、地点、道具和镜头视图。
+
+规划明确：不新增 Workflow、Runtime 状态、持久化人物表、模型调用或 O8-L2 导出字段；只提供一个 GET API 和管理台只读页面。完整来源、Schema、错误、权限、幂等、Evidence、自动门禁和人工演示要求见 [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)。本文档通过评审前，不允许进入 O8-L3 编码。
+
 ### 11.1 对应能力矩阵
 
 O8-L2 已补齐并冻结：

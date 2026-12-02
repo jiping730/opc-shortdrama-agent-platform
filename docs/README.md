@@ -38,5 +38,6 @@
 - [o8-l1-management.md](o8-l1-management.md)：O8-L1 本地管理台、项目读模型、导出入口和使用路径。
 - [o8-l2-productization.md](o8-l2-productization.md)：O8-L2 Evidence 高亮、Attempt/Review Diff、批量审核和交付资料包。
 - [o8-l2-freeze.md](o8-l2-freeze.md)：O8-L2 本地人工演示证据、资料包 hash 核对和冻结边界。
+- [o8-l3-contract-and-gates.md](o8-l3-contract-and-gates.md)：O8-L3 只读创作资料投影的 Contract、独立门禁和进入条件（规划中）。
 
 文档中的“已支持”必须对应代码、测试或可运行验收；“延期”不作为当前版本能力对外承诺。当前 O0/O1/O2/O3/O4 已通过 SQLite/离线最小门禁，O5-L 已通过本地/隔离真实演练并冻结，O6-L 已通过本地身份、权限和安全 Contract 并冻结；O5-P/O6-P 的生产长期运行和生产安全能力因当前没有服务器而延期，O0 公开发布人工门禁仍未关闭。
