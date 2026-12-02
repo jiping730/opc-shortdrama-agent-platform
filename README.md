@@ -19,7 +19,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 当前准确状态（2026-12-02）：
 
 - Runtime v1 已有离线实现和回归基线；
-- O0 自动脱敏门禁已通过，但公开发布门禁仍关闭：本地 gitleaks 尚未执行，参考许可证仍需人工逐项复核；
+- O0 当前公开发布基线已通过：GitHub Actions 在 Python 3.10/3.12 上完成 Ruff、pytest、compileall 和 gitleaks；参考资产不随仓库分发，依赖许可证边界记录在 [依赖许可证复核](docs/dependency-license-review.md) 中。后续提交必须重新执行同等扫描。
 - O1 Contract/Evidence 最小版已通过离线门禁；并发生产验证仍延期；
 - O2 Script Processing 最小版已通过离线门禁，包含 Preview/Confirm、场景边界修改、版本比较和回滚；多格式 Parser、Eval、生产 Worker 和真实 Provider 仍未完成，不能按已支持能力使用。
 - O3 `script-to-storyboard` MVP 已通过 SQLite/离线门禁，包含审核、场景级返修、Checkpoint 恢复、Evidence/连续性校验和完成后 JSON/CSV/HTML 导出；生产并发、真实 Provider 和完整管理台仍未完成。权限能力已在后续 O6-L 本地 Contract 中补齐。

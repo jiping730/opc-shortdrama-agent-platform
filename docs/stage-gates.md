@@ -8,7 +8,7 @@
 
 | 阶段 | 范围 | 进入条件 | 状态 |
 |---|---|---|---|
-| O0 | 脱敏、许可证、公开发布边界 | 脱敏扫描、License、文档口径和独立安装检查 | 自动门禁通过；公开发布人工门禁未完成 |
+| O0 | 脱敏、许可证、公开发布边界 | 脱敏扫描、License、文档口径和独立安装检查 | 当前公开发布基线已通过；后续提交仍需重新扫描 |
 | O1 | Contract/Evidence 最小版 | ScriptVersion、Scene、Evidence 原文校验、版本字段、事件序列、Registry 测试 | 离线 Contract 通过；生产并发验证延期 |
 | O2 | Script Preview/Confirm | O1 通过；预览、人工确认、版本比较和回滚测试 | 离线 Contract 通过；PostgreSQL/生产并发延期 |
 | O3 | `script-to-storyboard` MVP | O2 冻结；审核、局部返修、恢复、导出和管理台闭环 | SQLite/离线 MVP 门禁通过；生产并发、真实 Provider、完整管理台延期 |

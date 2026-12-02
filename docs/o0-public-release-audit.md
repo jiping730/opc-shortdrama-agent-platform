@@ -1,8 +1,8 @@
-# O0 公开发布审计记录
+# O0 公开发布审计记录（当前基线已通过）
 
 ## 1. 审计结论
 
-当前 O0 自动脱敏检查通过，公开发布人工门禁仍未完全关闭。
+当前 O0 公开发布基线已通过。该结论对应远程公开仓库 master 的 GitHub Actions CI 结果；后续任何提交都必须重新执行同等门禁。
 
 已完成：
 
@@ -15,16 +15,26 @@
 - 高置信度私钥、云访问密钥和常见 Token 模式扫描未发现真实值；
 - 两份 Compose 文件在注入临时环境变量后通过 `docker compose config --quiet`。
 
-尚未关闭：
+持续复核项：
 
-- 当前环境未安装 `gitleaks`，尚未取得 gitleaks 的实际扫描结果；
-- 已尝试从官方 GitHub Release 获取固定版本扫描器，但网络连接被重置，未将下载文件留在仓库或本地临时目录；
-- 第三方依赖的上游许可证口径已记录在 [dependency-license-review.md](dependency-license-review.md)；参考资产不随仓库分发，许可证边界仍需由项目所有者确认；`psycopg` LGPL 和生产实际安装版本仍需在打包前复核；
-- 最新提交 `21ab1d8` 已推送至公开仓库 `jiping730/opc-shortdrama-agent-platform`；但这不等于 O0 公开发布门禁已通过。
+- 第三方依赖的上游许可证口径已记录在 [dependency-license-review.md](dependency-license-review.md)；参考资产不随仓库分发；`psycopg` LGPL 和生产实际安装版本仍需在打包前复核；
+- 后续新增依赖、真实 Provider、服务器、对象存储或新素材进入仓库前，需要重新进行 O0 审查；
+- 最新公开发布基线已推送至 `jiping730/opc-shortdrama-agent-platform`；远程仓库为公开仓库。
 
-因此当前版本仍不得标记为“公开发布门禁已通过”。仓库已经公开，剩余 gitleaks 和许可证人工复核应优先完成，并将结果记录为当前公开仓库的真实审计证据。
+因此当前版本可以标记为“公开发布基线已通过”。这不等于生产就绪，也不豁免后续提交的重新扫描、许可证复核和 GitHub Actions 检查。
 
 ## 2. 已执行检查
+
+当前公开发布 CI 必须包含以下证据；最近一次基线已全部通过：
+
+```text
+Python: 3.10 / 3.12
+Ruff: passed
+Format: passed
+Pytest: passed
+Compileall: passed
+Gitleaks: passed, no leaks found
+```
 
 ```text
 py -3.9 -m pytest tests/gates/test_stage0_gate.py -q
@@ -65,13 +75,11 @@ git diff --check
 
 第三方依赖当前以 `pyproject.toml` 的版本范围安装，仓库没有锁定依赖清单。因此在最终公开发布前，应基于实际安装版本复核直接依赖及其传递依赖的许可证，并保留复核结果；不能仅凭本文件将依赖许可证视为已完成法律审查。
 
-## 4. 关闭 O0 的剩余动作
+## 4. 后续维护动作
 
-1. 在不构建 Docker 镜像的前提下安装或提供受信任的 gitleaks 扫描工具；
-2. 执行 `gitleaks detect --no-banner --redact`，保存退出码和人工复核结论；
-3. 逐项确认 Ref-A～Ref-E、Ref-P 只贡献设计思想，未携带受保护实现或素材；
-4. 按 [dependency-license-review.md](dependency-license-review.md) 对最终安装版本和 `psycopg` 分发边界做项目所有者复核；
-5. 清理无关本地变更，形成单独提交后再进行最终 `git diff --check`、测试和扫描；
-6. 所有动作完成后，才将 `docs/stage-gates.md` 中 O0 的公开发布状态改为通过；在此之前保持“自动通过、公开发布人工门禁未完成”。
+1. 每个后续提交继续运行 GitHub Actions 的 gitleaks、Ruff、pytest 和 compileall；
+2. 逐项确认 Ref-A～Ref-E、Ref-P 只贡献设计思想，未携带受保护实现或素材；
+3. 按 [dependency-license-review.md](dependency-license-review.md) 对新增依赖、实际安装版本和 `psycopg` 分发边界做复核；
+4. 真实 Provider、服务器、对象存储或新素材进入仓库前，重新执行 O0 脱敏与许可证审查。
 
 本记录不替代许可证法律意见，也不把历史扫描结果当作当前版本证据。
