@@ -50,17 +50,17 @@ Audit
 
 | 维度 | 当前版本 | 能力矩阵完整落地后 |
 | --- | --- | --- |
-| 运行方式 | 本地单体、SQLite 默认、同步 API | PostgreSQL、队列 Worker、可水平扩展的执行边界 |
+| 运行方式 | 本地模块化单体、SQLite 默认、同步 API；O5-L 已验证本地/隔离队列边界 | 生产级 PostgreSQL、长期 Worker、可水平扩展的执行边界 |
 | 模型 | FakeModel 默认，Anthropic 为可选 Adapter | 真实模型、版本管理、评测、成本和降级策略 |
 | 工作流 | script-to-storyboard 完整离线闭环，script-to-shotlist 扩展验证 | 多个受控工作流统一发布、版本和权限管理 |
 | 证据 | source range、source text、hash、evidence_ids | confidence、evidence_level、sensitivity、规则版本和跨对象 lineage |
 | 审核 | ReviewTask、场景拒绝、局部重试 | Evidence 高亮、Attempt Diff、多人审核和审批策略 |
-| 队列 | SQLite Queue、LocalWorker | lease、心跳、可见性超时、外部队列和故障转移 |
-| 存储 | LocalArtifactStore，S3 Contract | S3/MinIO 生产端到端、保留、加密和访问审计 |
-| 安全 | .env 脱敏、secret scan、独立仓库 | Auth、RBAC、Workspace 隔离、Secret Manager 和 TLS |
-| 可观测性 | RunEvent、Attempt、ExternalCall、基础时间线 | OpenTelemetry、指标、告警、成本和质量看板 |
+| 队列 | SQLite/数据库 Queue、LocalWorker、Lease/Fencing、Outbox；已有一次隔离演练 | 生产长期 Worker、跨主机接管、外部队列和故障运维 |
+| 存储 | LocalArtifactStore、S3-compatible Contract；已有一次 MinIO/备份恢复演练 | S3/MinIO 长期运行、保留、加密、断网修复和访问审计 |
+| 安全 | O6-L 本地 Bearer Token、RBAC、Workspace 隔离、Secret、审计和资源授权 | O6-P 的 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出和长期安全运维 |
+| 可观测性 | RunEvent、Attempt、ExternalCall、Prometheus/Alertmanager/OTel 基础链路；已有一次隔离演练 | 长期导出可靠性、日志归档、SLO、成本和质量看板 |
 
-因此，当前项目已经是可运行的 Runtime 基础版；“完整企业平台”是能力矩阵完成后的目标状态，不是当前默认运行模式。
+因此，当前项目已经是可运行的 OPC 短剧前期制作平台原型和企业级 Runtime 基础版；“完整企业平台”仍是能力矩阵完成后的目标状态，不是当前默认运行模式。
 
 ## 4. 平台组成
 
@@ -241,12 +241,16 @@ python -m pip install -e ".[dev]"
 python -m uvicorn agent_platform.api:app --reload
 ~~~
 
-使用 FakeModel 创建 Run：
+使用 FakeModel 创建 Run（必须先 Preview/Confirm）：
 
 ~~~bash
-python -m agent_platform.cli --json run create \
+python -m agent_platform.cli --json script preview \
   --project-id demo \
   --script-file examples/sample_script.txt
+python -m agent_platform.cli --json script confirm --preview-id PREVIEW_ID
+python -m agent_platform.cli --json run create \
+  --project-id demo \
+  --script-version-id SCRIPT_VERSION_ID
 ~~~
 
 ### 8.2 Docker/PostgreSQL 模式
@@ -278,9 +282,9 @@ python -m pip install -e ".[anthropic]"
 - 事件：GET /api/v1/runs/{run_id}/events；
 - 导出：CLI 的 export json/csv/html。
 
-## 9. 四个参考项目如何转化为自己的平台
+## 9. 五类参考能力如何转化为自己的平台
 
-平台不是把四个项目拼在一起，而是提炼四类能力：
+平台不是把参考资产拼在一起，而是提炼五类能力：
 
 | 能力来源 | 被转化成的平台能力 |
 | --- | --- |
@@ -288,6 +292,7 @@ python -m pip install -e ".[anthropic]"
 | Context | Evidence、SourceIndex、规则、Schema 版本和可追溯 Contract |
 | Main | 脚本解析、Preview/Confirm、Checkpoint、Worker Recovery、数据库事务 |
 | CLI | 稳定 JSON、错误码、可重试性、结果未知、导出和远程控制面边界 |
+| Eval | 脱敏样本、失败归因、评测回执、风险分级和质量门禁 |
 
 参考实现中的公司 Prompt、内部服务、账号、数据、组织权限和云配置不进入本项目。所有能力重新用本项目自己的 Python、Pydantic、SQLAlchemy、FastAPI 和测试实现。
 
@@ -331,7 +336,7 @@ python -m pip install -e ".[anthropic]"
         ↓
 Context / Main / Agent / CLI 能力补齐
         ↓
-生产队列、权限、PostgreSQL、对象存储和观测
+生产级队列、PostgreSQL、对象存储和观测
         ↓
 真实模型评测和质量闭环
         ↓

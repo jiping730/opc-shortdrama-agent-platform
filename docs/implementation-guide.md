@@ -5,7 +5,7 @@
 本文档定义 Agent Workflow Platform 从当前可运行 v1 到能力矩阵完整落地后的实现规范。它回答四个问题：
 
 - 平台应该如何实现，而不仅是有哪些模块；
-- 四个参考项目的通用能力如何转换为本项目自己的接口；
+- 五类参考能力的通用能力如何转换为本项目自己的接口；
 - 当前代码、离线 Contract 和目标能力分别处于什么状态；
 - 每个阶段应该交付什么，以及用什么证据验收。
 
@@ -19,14 +19,21 @@
 
 - 模块化单体 Runtime；
 - script-to-storyboard 完整离线闭环；
+- O1 ScriptVersion、Scene、Evidence 原文切片校验、版本字段和事件序列 Contract；
+- O2 Script Preview/Confirm 最小闭环：确定性 Parser、ImportPreview、场景边界修改、确认、版本比较和回滚；
+- 正式 `create_run()` 只接受 confirmed ScriptVersion；Run 阶段创建 run-scoped Evidence；
+- WorkflowRegistry 用于隔离多个版本化 Adapter；
+- 新写入 Evidence 必须绑定 ScriptVersion；历史未绑定记录只允许作为迁移后的 legacy 数据读取；
+- Event sequence、Attempt 和 ExternalCall 在 SQLite 本地写锁及数据库唯一约束下提供离线幂等保护；O5-L 已补充 SQLite/隔离 PostgreSQL 的 Worker lease、fencing、Outbox 和接管 Contract，生产长期运行仍未完成；
 - SQLite、本地 Artifact Store、PostgreSQL 配置模式和 Alembic 初始迁移；
 - Run、StepExecution、Attempt、Checkpoint、Artifact、Evidence、ReviewTask、ExternalCall、ToolCall、RunEvent；
 - 状态转换、Checkpoint、恢复、幂等、局部重试、审核暂停和 unknown 安全语义；
-- FakeModel、Anthropic 离线 Contract、LocalWorker、SQLite 队列和 S3-compatible ArtifactStore Contract；
-- REST API、CLI、管理页、JSON/CSV/HTML 导出；
-- script-to-shotlist 扩展示例。
+- FakeModel、Anthropic 离线 Contract、ExternalCall reconciliation、LocalWorker、SQLite/数据库队列和 S3-compatible ArtifactStore Contract；
+- O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和 API/CLI/Artifact/Tool/Workflow 授权 Contract；
+- REST API、CLI、管理页、JSON/CSV/HTML 导出；导出要求 Run 已完成审核；
+- `script-to-shotlist` 仅作为 Runtime 扩展示例，不属于 OPC 第一版公开范围。
 
-当前状态是“可运行的模块化单体 v1”，不是完整的生产级多租户平台。
+当前状态是“可运行的模块化单体 Runtime v1 + O1～O4 离线 Contract + O5-L 本地运行时验收 + O6-L 本地安全 Contract”，不是完整的 OPC 产品，也不是生产级多租户平台；O7 Eval 尚未开始。
 
 ### 2.2 目标完成态
 
@@ -509,7 +516,7 @@ error-inbox list / inspect / reconcile
 
 - 所有密钥只通过环境或 Secret Manager 注入；
 - .env、数据库、Artifact、日志不提交 Git；
-- 日志和导出默认脱敏；
+- 日志默认脱敏；导出必须经过 Workspace 授权，当前只提供授权范围内的完整导出，脱敏导出属于 O6-P；
 - Prompt 和模型请求不能带入不必要的业务原文；
 - Workspace/Project 权限在 API、CLI、Artifact 和工具层同时校验；
 - 所有管理操作记录 actor、时间、目标和结果；
@@ -528,11 +535,11 @@ error-inbox list / inspect / reconcile
 
 交付 Context Contract Registry、Script Parser Strategy、Import Preview/Confirm、Tool Bridge nonce/session/reconciliation、统一 CLI/API Error Envelope、Golden test 和跨 Run lineage 测试。
 
-门禁：四个方向分别有实现、测试、演示和边界说明。
+门禁：五类参考能力分别有实现、测试、演示和边界说明。
 
-### P2 生产可靠性和安全
+### P2 生产可靠性和安全（O5-P/O6-P 剩余项）
 
-交付 PostgreSQL 正式 schema、索引、迁移、备份；生产队列；Worker lease、心跳和取消；Auth/RBAC/Workspace 隔离；S3/MinIO 端到端；OTel/metrics/alerts。
+在 O5-L/O6-L 本地 Contract 之外，交付 PostgreSQL 多 Worker 长期运行、跨主机接管、长期 Outbox、生产身份、云 Secret Manager、TLS/CSRF、脱敏导出、S3/MinIO 故障运维和 OTel/metrics/alerts 生产闭环。
 
 门禁：杀 Worker、断模型、重复请求、断网、旧回执和实例切换测试全部通过。
 
@@ -608,7 +615,7 @@ error-inbox list / inspect / reconcile
 
 - [ ] README 与代码一致；
 - [ ] 能力矩阵状态准确；
-- [ ] 四个参考项目的只读分析保留；
+- [ ] 五类参考能力的脱敏只读分析保留；
 - [ ] 有一次完整 Run 演示；
 - [ ] 有审核拒绝、局部重试、恢复和导出演示；
 - [ ] 延期能力没有被写成已支持。

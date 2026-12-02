@@ -22,7 +22,7 @@ flowchart LR
 - Workflow Runtime：状态转换、步骤顺序、幂等、局部重试、审核暂停、Checkpoint、恢复。
 - Execution Plane：`ModelProvider`、`ToolRegistry`、可选 `LocalWorker` 队列、FakeModel、官方 Anthropic SDK adapter。
 - Data Plane：SQLAlchemy 领域表，SQLite 默认，PostgreSQL 连接字符串可切换；Local/S3-compatible Artifact Storage 共享同一 put contract。
-- Observability：RunEvent 账本、Attempt/ExternalCall/ToolCall 记录、基础 metrics facade。
+- Observability：RunEvent 账本、Attempt/ExternalCall/ToolCall 记录、Prometheus text backend、阈值告警和可选 OpenTelemetry tracer；真实后端由 O5 独立 Compose 演练验证。
 
 ## 可靠性原则
 

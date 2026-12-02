@@ -12,19 +12,33 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 
 当前以 `script-to-storyboard` 作为第一条业务工作流，并用 `script-to-shotlist` 验证平台的扩展边界。平台采用模块化单体设计，优先保证领域模型、运行时状态、持久化和验收闭环，再逐步扩展到更多受控工作流。
 
+当前的产品化方向是 OPC 短剧创作平台：以本 Runtime 作为可靠执行内核，先完成 `script-to-storyboard` MVP，再逐步增加独立人物/场景/镜头资料和更多受控工作流。完整开工范围与设计见 [opc-kickoff-plan.md](docs/opc-kickoff-plan.md) 和 [opc-platform-design.md](docs/opc-platform-design.md)；这些文档描述目标方案，不代表所有 OPC 产品能力已经完成。
+
 ## 项目状态
 
-当前版本已完成阶段 0～7 的离线验收，包括：
+当前准确状态（2026-12-02）：
+
+- Runtime v1 已有离线实现和回归基线；
+- O0 自动脱敏门禁已通过，但公开发布门禁仍关闭：本地 gitleaks 尚未执行，参考许可证仍需人工逐项复核；
+- O1 Contract/Evidence 最小版已通过离线门禁；并发生产验证仍延期；
+- O2 Script Processing 最小版已通过离线门禁，包含 Preview/Confirm、场景边界修改、版本比较和回滚；多格式 Parser、Eval、生产 Worker 和真实 Provider 仍未完成，不能按已支持能力使用。
+- O3 `script-to-storyboard` MVP 已通过 SQLite/离线门禁，包含审核、场景级返修、Checkpoint 恢复、Evidence/连续性校验和完成后 JSON/CSV/HTML 导出；生产并发、真实 Provider 和完整管理台仍未完成。权限能力已在后续 O6-L 本地 Contract 中补齐。
+- O4 Provider/ExternalCall 离线 Contract 已通过并冻结，包含官方 Anthropic SDK Adapter 边界、ExternalCall 回执围栏、迟到/重复回执拒绝、成功结果对账和 unknown 人工恢复；真实外网 E2E、生产 Worker、工具权限、字段脱敏和完整 Error Envelope 仍未完成。
+- O5-L（本地验收）已通过并冻结，可以进入 O6；SQLite/数据库队列 Contract、隔离 PostgreSQL 进程接管、MinIO/备份恢复和 Prometheus/Alertmanager/OTel 基础演练已有证据。O5-P（生产就绪验收）因当前没有服务器而延期，包含长期 Worker、长期 Outbox、日志归档和跨主机运维，详见 [O5 真实演练报告](docs/o5-real-drill-report.md)。
+- O6-L（本地安全验收）已通过并冻结：Bearer Token、Workspace/RBAC、跨 Workspace 隔离、Secret 轮换、审计哈希链、API/CLI、Artifact、Tool 和 Workflow publish 授权已通过 10 项 Contract 门禁；O6-P 的 TLS/CSRF、外部 IdP、生产 Secret Manager 和脱敏导出延期。
+
+Runtime v1 已具备：
 
 - 可持久化的 Workflow Runtime、状态转换和事件审计；
 - Checkpoint、进程重启恢复、幂等和局部重试；
 - 人工审核暂停、场景级拒绝与修订；
 - SQLite 本地模式、PostgreSQL 配置模式和 Alembic 首迁移；
 - FakeModel 离线演示、REST API、CLI、管理页和 JSON/CSV/HTML 导出；
-- `WorkflowAdapter`、`ModelProvider`、`ToolRegistry`、Artifact Store 和本地队列扩展点；
-- `script-to-shotlist` 第二条可运行工作流。
+- `WorkflowAdapter`、`ModelProvider`、`ToolRegistry`、Artifact Store 和本地队列扩展点。
 
-真实云对象存储、多 Worker 调度、完整鉴权、多租户、OpenTelemetry exporter 和真实媒体生成仍属于后续范围，详见[已知限制与路线图](#已知限制与路线图)。
+`script-to-shotlist` 仅作为 Runtime 扩展边界的离线测试样例，不属于当前 OPC 第一版公开产品范围。
+
+生产级多 Worker 调度、生产级身份体系、多租户、OpenTelemetry 生产导出、真实云对象存储故障闭环和真实媒体生成仍属于后续范围；O5-P/O6-P 继续作为服务器条件满足后的生产就绪阶段，O7 评测尚未开始。
 
 ## 核心能力
 
@@ -33,6 +47,7 @@ Workflow Definition → Run → Step → Attempt → Artifact → Review → Rec
 | 运行时 | Run、StepExecution、Attempt、Checkpoint、状态转换和恢复 |
 | 可靠性 | 输入哈希、幂等键、成功结果复用、局部重试、Attempt 历史保留 |
 | 审核 | `waiting_review`、ReviewTask、场景级拒绝和修订 |
+| 脚本处理 | Preview/Confirm、confirmed ScriptVersion、场景边界修改和版本回滚 |
 | 证据 | 稳定 `scene_id`、原文 offset、Evidence 关联和覆盖校验 |
 | 模型 | 默认 FakeModel；可选官方 Anthropic SDK Adapter |
 | 工具 | 统一注册、Schema、超时、重试、幂等和审计边界 |
@@ -48,7 +63,7 @@ flowchart LR
     Control --> Runtime[Workflow Runtime]
     Runtime --> Adapter[WorkflowAdapter]
     Adapter --> Storyboard[script-to-storyboard]
-    Adapter --> Shotlist[script-to-shotlist]
+    Adapter --> Shotlist[script-to-shotlist 扩展验证]
     Runtime --> Execution[ModelProvider / ToolRegistry / LocalWorker]
     Runtime --> Database[(SQLite / PostgreSQL)]
     Runtime --> Artifacts[Local / S3 Artifact Store]
@@ -150,11 +165,19 @@ docker compose down
 
 ```bash
 python -m agent_platform.cli workflow list
-python -m agent_platform.cli --json run create \
+python -m agent_platform.cli --json script preview \
   --project-id demo \
   --script-file examples/sample_script.txt
+# 从上一步 JSON 取得 PREVIEW_ID
+python -m agent_platform.cli --json script confirm --preview-id PREVIEW_ID
+# 从上一步 JSON 取得 SCRIPT_VERSION_ID
+python -m agent_platform.cli --json run create \
+  --project-id demo \
+  --script-version-id SCRIPT_VERSION_ID
 python -m agent_platform.cli --json run list --project-id demo
 ```
+
+正式 Run 不接受原始文本；必须先 Preview，再确认生成 `confirmed` ScriptVersion。旧的 `create_legacy_run()` 只用于迁移旧调用方，不是控制面入口。
 
 Windows PowerShell 可以使用同一组命令；续行符也可以改成单行执行。
 
@@ -189,6 +212,13 @@ python -m agent_platform.cli --json review approve \
 启动服务后，主要接口包括：
 
 ```text
+POST /api/v1/script-previews
+GET  /api/v1/script-previews/{preview_id}
+PATCH /api/v1/script-previews/{preview_id}/scenes/{scene_id}
+POST /api/v1/script-previews/{preview_id}/confirm
+GET  /api/v1/script-versions/{script_version_id}
+GET  /api/v1/script-versions/{script_version_id}/compare/{other_version_id}
+POST /api/v1/script-versions/{script_version_id}/rollback
 POST /api/v1/runs
 GET  /api/v1/runs
 GET  /api/v1/runs/{run_id}
@@ -196,6 +226,8 @@ POST /api/v1/runs/{run_id}/pause
 POST /api/v1/runs/{run_id}/resume
 POST /api/v1/runs/{run_id}/cancel
 POST /api/v1/runs/{run_id}/retry
+GET  /api/v1/external-calls/{external_call_id}
+POST /api/v1/external-calls/{external_call_id}/reconcile
 GET  /api/v1/runs/{run_id}/events
 GET  /api/v1/runs/{run_id}/artifacts
 GET  /api/v1/runs/{run_id}/reviews
@@ -208,7 +240,9 @@ FastAPI 文档可在 <http://localhost:8000/docs> 查看。
 ## CLI 与导出
 
 ```text
+agent-platform script preview/preview-show/scene-update/confirm/version-show/compare/rollback
 agent-platform run create/show/list/pause/resume/cancel/retry
+agent-platform external-call reconcile
 agent-platform review list/approve/reject
 agent-platform workflow list/describe
 agent-platform export json/csv/html
@@ -249,6 +283,8 @@ python -m pip install -e ".[anthropic]"
 
 显式设置 `MODEL_PROVIDER=anthropic` 后，平台通过官方 Anthropic SDK 调用模型。真实模型结果仍必须经过 Schema 校验，并记录 Attempt、Artifact 和事件审计；项目不使用 OpenAI 兼容接口模拟 Claude。
 
+真实调用发生超时或连接中断时，ExternalCall 会进入 `unknown`，不会自动重复调用。需要使用 Provider 返回的 request/session/nonce/generation 回执，通过 REST 的 `reconcile` 接口或 `external-call reconcile` CLI 显式确认 `succeeded`、`failed` 或 `abandoned`。
+
 ## 扩展方式
 
 平台通过稳定的接口承载后续工作流和执行能力：
@@ -284,7 +320,7 @@ python -m compileall agent_platform tests
 python -m pytest -q tests/gates
 ```
 
-当前离线验证结果为 `50 passed, 1 skipped`；跳过项是未配置 `STAGE2_POSTGRES_URL` 时的 PostgreSQL 专项测试。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
+本次离线全量基线为 `104 passed, 5 skipped`；跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试。每次交付以本次执行的命令和输出为准。GitHub Actions 会在 Python 3.10 和 3.12 上执行 Ruff、pytest、compileall 和 secret scan。
 
 也可以使用仓库内的 Makefile：
 
@@ -298,20 +334,25 @@ make run
 
 完整文档入口：[docs/README.md](docs/README.md)。重要文档包括：
 
-- [reference-analysis.md](docs/reference-analysis.md)：四个参考项目的只读分析和隔离边界；
+- [reference-analysis.md](docs/reference-analysis.md)：五类参考能力、公开制片工作台和脱敏隔离边界；
+- [opc-kickoff-plan.md](docs/opc-kickoff-plan.md)：OPC 短剧创作平台的开工方案、阶段工作包和交付门禁；
+- [opc-platform-design.md](docs/opc-platform-design.md)：OPC 平台完整产品与技术设计；
+- [reference-sanitization.md](docs/reference-sanitization.md)：受保护参考资产的脱敏和清洁重写规范；
 - [architecture-decisions.md](docs/architecture-decisions.md)：Runtime 解耦、模块化单体和非 RAG 核心决策；
 - [capability-matrix.md](docs/capability-matrix.md)：当前已吸收能力、代码证据、未覆盖能力和完善路线；
 - [implementation-guide.md](docs/implementation-guide.md)：完整实现规范、模块契约、运行时算法、测试和交付门禁；
-- [implementation-roadmap.md](docs/implementation-roadmap.md)：依据能力矩阵拆解的 R0～R8 实施步骤和每步功能增量；
+- [implementation-roadmap.md](docs/implementation-roadmap.md)：能力矩阵 R0～R8 路线；当前执行顺序以 O0～O8 为准；
 - [platform-overview.md](docs/platform-overview.md)：目标平台的详细介绍、使用方式、用户角色和完成态说明；
-- [stage-gates.md](docs/stage-gates.md)：阶段 0～7 的验收证据和延期范围；
+- [stage-gates.md](docs/stage-gates.md)：当前 O0～O8 门禁与历史 Runtime v1 证据的区分；
 - [architecture.md](docs/architecture.md)：模块边界与数据流；
 - [state-machine.md](docs/state-machine.md)：Run/Step 状态和合法转换；
 - [recovery.md](docs/recovery.md)：Checkpoint、恢复、幂等和 `unknown` 安全策略；
+- [o5-operations.md](docs/o5-operations.md)：PostgreSQL、MinIO、备份恢复、指标、告警和 OTel 演练手册；
 - [extension-guide.md](docs/extension-guide.md)：WorkflowAdapter、Provider、Tool 和存储扩展方法；
 - [security-scanning.md](docs/security-scanning.md)：脱敏、secret scanning 和 Git 交付检查。
+- [o6-security.md](docs/o6-security.md)：O6 身份、权限、Secret 和审计的本地实现与使用方式。
 
-四个参考目录始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
+受保护参考资产始终只读。新项目不复制公司源码、内部 Prompt、账号、密钥、接口地址或业务数据；已有个人 RAG 项目也不在新项目依赖树中。
 
 ## 已知限制与路线图
 
@@ -319,12 +360,12 @@ make run
 
 - 核心 API 默认同步执行；
 - 本地队列适合单机 Worker，不替代 Redis、SQS 等生产级队列；
-- S3/MinIO 适配器提供扩展契约，但尚未进行真实云端数据演练；
+- O5-L 的 S3/MinIO、PostgreSQL 进程接管、备份恢复、指标、告警和 OTel 基础演练已经通过一次，证据记录在 [O5 真实演练报告](docs/o5-real-drill-report.md)；O5-P 的生产长期 Worker、长期 Outbox、跨主机故障接管和日志归档因没有服务器而延期；
 - Anthropic Adapter 需要显式安装可选依赖、配置模型和真实凭据；
-- 暂未提供完整鉴权、多租户、复杂计费和生产级多 Worker lease；
+- 当前已提供 O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和资源授权；仍未提供生产级 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出、多租户、复杂计费以及 O5-P 生产级多 Worker 故障接管和长期 Outbox 运维。
 - 不实现真实视频、图片或音频生成。
 
-后续路线是分别为生产级队列、对象存储、OpenTelemetry、鉴权和更多受控工作流建立独立验收，再决定是否引入分布式部署。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
+后续路线是先完成文档口径同步，再进入 O7 离线评测和质量闭环；服务器条件满足后另行验收 O5-P/O6-P 的生产级队列、对象存储、OpenTelemetry 和长期安全运维，最后再决定是否引入分布式部署。向量数据库、Embedding、GraphRAG、Tavily、长期对话记忆和 MCP 不属于本平台核心技术路线。
 
 ## 安全与 Git 交付
 
@@ -335,4 +376,4 @@ make run
 
 ## License
 
-当前仓库未声明开源许可证。若作为公开作品库发布，建议在确认代码来源和参考项目许可边界后补充明确的 License 文件。
+本仓库独立实现代码采用 MIT License，见 [LICENSE](LICENSE)。该授权不覆盖任何未随仓库分发的参考项目、外部素材、公司数据或无法确认许可证的内容。

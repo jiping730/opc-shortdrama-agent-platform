@@ -2,22 +2,40 @@
 
 本文件是本项目的交付门禁。任何阶段只有在其交付物、自动化测试和人工验收命令全部通过后，才允许开始下一阶段；“有接口/骨架”不等于“已支持”。
 
-## 门禁规则
+当前 OPC 产品采用 O0～O8 顺序。下面的“历史 Runtime v1 门禁”只证明旧 Runtime 基线，不代表 OPC 产品阶段已经完成。
+
+## 当前 OPC 门禁规则
+
+| 阶段 | 范围 | 进入条件 | 状态 |
+|---|---|---|---|
+| O0 | 脱敏、许可证、公开发布边界 | 脱敏扫描、License、文档口径和独立安装检查 | 自动门禁通过；公开发布人工门禁未完成 |
+| O1 | Contract/Evidence 最小版 | ScriptVersion、Scene、Evidence 原文校验、版本字段、事件序列、Registry 测试 | 离线 Contract 通过；生产并发验证延期 |
+| O2 | Script Preview/Confirm | O1 通过；预览、人工确认、版本比较和回滚测试 | 离线 Contract 通过；PostgreSQL/生产并发延期 |
+| O3 | `script-to-storyboard` MVP | O2 冻结；审核、局部返修、恢复、导出和管理台闭环 | SQLite/离线 MVP 门禁通过；生产并发、真实 Provider、完整管理台延期 |
+| O4 | Provider/ExternalCall 离线 Contract | ExternalCall、回执对账和未知结果处理 | SQLite/离线 Contract 通过并冻结；真实外网 E2E、生产 Worker、Error Envelope 和工具权限延期 |
+| O5 | PostgreSQL/Worker/存储/观测 | 本地 O5-L 验收；生产 O5-P 作为延期扩展 | O5-L 已通过并冻结；O5-P 需服务器，延期 |
+| O6 | Auth/RBAC/安全 | 本地 O6-L 安全验收；生产 O6-P 作为延期扩展 | O6-L 已通过并冻结；O6-P 延期 |
+| O7 | Eval/质量/成本 | Golden Dataset、Scorer、Baseline、Receipt 和回归验收 | 仅规划 |
+| O8 | 管理台和更多工作流 | 产品化管理台、Workflow 发布和扩展工作流验收 | 仅规划 |
+
+不得以 O3～O8 的目标文档替代实现证据；每一阶段完成后才更新状态并允许进入下一阶段。
+
+## 历史 Runtime v1 门禁
 
 | 阶段 | 必须通过的证据 | 状态 |
 |---|---|---|
-| 0 只读盘点与架构决策 | `docs/reference-analysis.md`、`docs/architecture-decisions.md`、只读边界测试、依赖边界扫描 | 已通过（2026-10-28） |
+| 0 只读盘点与架构决策 | `docs/reference-analysis.md`、`docs/architecture-decisions.md`、只读边界测试、依赖边界扫描 | 历史基线已通过 |
 | 1 Workflow Adapter 与 Runtime 接口 | Adapter contract tests、已有 workflow 接入/隔离测试、Fake provider contract | 已通过（2026-10-28） |
 | 2 领域模型、数据库、迁移、事件 | SQLite transaction tests、migration smoke test、PostgreSQL integration evidence | 已通过（2026-10-28） |
 | 3 Checkpoint、恢复、幂等、局部重试、Error Inbox | process interruption/restart test、unknown safety test、idempotency and retry matrix | 已通过（2026-10-28） |
 | 4 script-to-storyboard | 每个业务步骤的 schema/evidence/review tests 和 offline e2e | 已通过（2026-10-28） |
 | 5 API、CLI、管理台 | REST contract、CLI contract、export contract、UI smoke | 已通过（2026-10-28） |
 | 6 FakeModel、测试、Docker、CI、文档 | clean environment tests、Docker startup、CI checks、secret scan | 已通过（2026-10-28） |
-| 7 可选扩展 | real provider/queue/object storage/additional workflow 各自独立验收 | 已通过（2026-10-28） |
+| 7 可选扩展 | real provider/queue/object storage/additional workflow 各自独立验收 | 历史离线 Contract 已通过；生产能力延期 |
 
-## 阶段 0 当前验收
+## 阶段 0 当前验收（历史基线）
 
-验收对象：四个只读参考目录、个人 RAG 项目边界、目标仓库当前代码。
+验收对象：五类脱敏参考能力、个人 RAG 项目边界、目标仓库当前代码。
 
 已形成的证据：
 
@@ -34,7 +52,261 @@ py -3.9 -m pytest tests/gates/test_stage0_gate.py -q --basetemp=.pytest-tmp
 
 只有该命令通过后，才进入阶段 1。此前已有的业务实现不自动视为后续阶段已通过。
 
-阶段 0 门禁结果（2026-10-28）：`3 passed`。阶段 0 的文档、只读参考边界和禁止依赖扫描均已通过；现允许开始阶段 1。
+阶段 0 的历史结果只作为 Runtime 基线记录。当前公开发布还必须通过 O0 的最新脱敏和许可证检查。
+
+## O0 当前验收
+
+- `LICENSE` 明确独立实现代码的授权边界；
+- `tests/gates/test_stage0_gate.py` 不再硬编码受保护仓名或机器路径；
+- 参考能力统一使用 Ref-A～Ref-E、Ref-P；
+- README、能力矩阵和路线文档明确区分 Runtime v1 与 OPC 目标态；本次 O0 自动测试已通过。
+
+验收命令：
+
+```text
+py -3.9 -m pytest tests/gates/test_stage0_gate.py -q
+```
+
+仅在本次命令和人工复核均通过后，才允许公开发布；O3 可以在 O2 门禁和文档冻结后开始，但不能因此宣称公开发布门禁已关闭。
+
+## O1 当前验收
+
+已形成的证据：
+
+- `agent_platform/db.py`：ScriptVersion、Scene 和版本字段；Attempt、Artifact、ExternalCall、RunEvent 的唯一/序列约束；
+- `agent_platform/repository.py`：脚本版本、场景、Evidence 原文切片、hash 冲突和追加事件写入；
+- `agent_platform/workflows/base.py`：版本化 WorkflowRegistry；
+- `tests/gates/test_o1_contract_gate.py`：11 项 O1 Contract/Evidence 门禁；
+- `migrations/versions/0002_o1_contract.py`、`0003_script_schema_version.py`、`0004_o1_reliability.py`：O1 增量迁移。
+
+本次验收命令及结果：
+
+```text
+py -3.9 -m ruff check .                         All checks passed
+py -3.9 -m ruff format --check .               60 files already formatted (O1 historical snapshot)
+py -3.9 -m pytest -q
+69 passed, 1 skipped
+git diff --check                                通过
+```
+
+唯一跳过项是未配置 `STAGE2_POSTGRES_URL` 的 PostgreSQL 专项测试。O1 新 Evidence 已强制要求 `script_version_id`；历史 NULL Evidence 只能作为迁移后的只读 legacy 数据处理。生产多进程并发、真实 Provider 和公开发布仍未通过各自门禁。
+
+## O2 当前验收
+
+已形成的证据：
+
+- `agent_platform/script_processing/parser.py`：`ParserStrategy` 与确定性 Parser；同一输入生成稳定 `scene_id` 和精确原文范围。
+- `agent_platform/script_processing/validation.py`：结构化 `ValidationReport`，拒绝空场景、越界范围、原文不匹配和场景重叠。
+- `agent_platform/script_processing/preview.py`：持久化 ImportPreview、场景边界修改、Confirm、ScriptVersion 比较和新版本回滚。
+- `agent_platform/runtime.py`：正式 `create_run()` 只接受 `confirmed` ScriptVersion；Run 固定自己的 ScriptVersion 和已确认场景。旧文本入口仅保留为显式命名的 `create_legacy_run()` 迁移辅助方法。
+- `agent_platform/api.py`、`agent_platform/cli.py`：Preview/Confirm、场景修改、版本查看/比较/回滚和版本化 Run 创建入口。
+- `migrations/versions/0005_script_import_preview.py`：ImportPreview 持久化迁移。
+- `tests/gates/test_o2_contract_gate.py`：7 项 O2 Contract 门禁，覆盖 Preview 无 Run、稳定 ID、边界修改、确认、draft 拒绝、版本比较/回滚、API 和 CLI。
+
+O2 验收命令及结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o2_contract_gate.py -q
+7 passed
+
+py -3.9 -m ruff check agent_platform migrations
+All checks passed
+
+py -3.9 -m ruff format --check .
+66 files already formatted (current O2 snapshot)
+
+py -3.9 -m compileall -q agent_platform migrations
+通过
+
+O2 验收时的 Alembic head
+0005_script_import_preview
+```
+
+O2 只证明 SQLite/离线 Contract 和单进程边界；PostgreSQL 并发、生产 Worker、真实 Provider、权限和公开发布仍然延期，不能据此标记整体企业级生产完成。O3 已在 O2 冻结基础上完成 SQLite/离线 MVP 门禁，但不代表生产级 OPC 平台完成。
+
+## O3 当前验收与结果
+
+O2 已冻结为最小可交付 Contract。O3 只实现 `script-to-storyboard` MVP，不启动人物表、场景表、制作计划或真实媒体生成工作流。
+
+进入 O3 前已确认：
+
+- 正式 Run 只能消费 `confirmed` ScriptVersion；
+- Preview、Confirm、场景边界修改、版本比较和回滚有离线门禁；
+- O2 API/CLI 和实际路径已写入 README、设计文档和本门禁文档；
+- O2 全量回归保持通过；
+- PostgreSQL 并发、真实 Provider、Worker lease、Auth/RBAC 和 Eval 不属于 O3 阻塞项，但必须继续列为延期能力。
+
+O3 完成条件：
+
+- 使用脱敏剧本完成 Preview → Confirm → Run → Review → 场景返修 → Recovery → Export 闭环；
+- 通过场景复用已有 Artifact，拒绝场景只产生目标场景的新 Attempt；
+- 每个 Shot 具备 Evidence，Schema/基础连续性规则失败可定位；
+- 通过已有 REST API/CLI 查询步骤、Attempt、Evidence、Review、Error Inbox 和导出结果；
+- 现有轻量管理页只做 smoke 验证，不新增完整管理台功能；
+- `script-to-storyboard` 独立 API/CLI/E2E 门禁通过。
+
+O3 已形成的实现证据：
+
+- `agent_platform/workflows/script_to_storyboard.py`：11 步工作流、结构化输出校验、Evidence 版本归属和基础连续性校验；
+- `agent_platform/runtime.py`：场景级拒绝返修、通过场景结果复用、Checkpoint 恢复，以及审核节点中断后的闸门保持；
+- `agent_platform/exporter.py`：只有 `completed` Run 才能导出 JSON/CSV/HTML；
+- `tests/gates/test_o3_contract_gate.py`：6 项 O3 Contract 门禁，覆盖正式 Confirm→Run→Review→Export、场景返修、恢复、输入边界、跨版本 Evidence 和导出边界；
+- `tests/gates/test_stage5_gate.py`：REST、CLI、管理页 smoke 和三种导出格式 Contract；
+- `tests/e2e/test_demo_flow.py`：脱敏示例端到端导出。
+
+O3 验收命令及结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o3_contract_gate.py -q
+6 passed
+
+py -3.9 -m pytest -q
+75 passed, 1 skipped
+
+py -3.9 -m ruff check agent_platform tests/gates/test_o3_contract_gate.py
+All checks passed
+
+py -3.9 -m ruff format --check agent_platform tests/gates/test_o3_contract_gate.py
+26 files already formatted
+```
+
+全量测试中唯一跳过项是未设置 `STAGE2_POSTGRES_URL` 的 PostgreSQL 专项测试；O3 的 SQLite/离线门禁不覆盖生产级并发、真实 Provider、Worker lease、Auth/RBAC、质量评测和完整管理台。
+
+## O4 当前验收与结果（已冻结）
+
+O4 将 O3 的 `unknown` 外部调用边界提升为可人工对账的离线 Contract。默认仍为 FakeModel；Anthropic 只通过官方 SDK 注入式 Adapter 进行离线 Contract 验证，不在门禁中发起真实网络请求。O4 到此冻结，不把离线 Contract 等同于真实 Provider 生产闭环。
+
+已形成的实现证据：
+
+- `agent_platform/db.py`、`migrations/versions/0006_external_call_reconciliation.py`：ExternalCall 持久化 provider request ID、session、nonce、generation 和 correlation ID；
+- `agent_platform/providers.py`：FakeModel 和官方 Anthropic SDK Adapter 暴露 ProviderCallMetadata；网络/超时异常进入可识别的 timeout 路径；
+- `agent_platform/repository.py`：ExternalCall receipt fence、迟到/冲突回执拒绝、重复回执幂等、`reconciling` 中间状态；
+- `agent_platform/runtime.py`：成功结果对账提交、失败/放弃后的显式重试入口、unknown 不自动重放，以及本地提交失败时保留 `reconciling`；
+- `agent_platform/api.py`、`agent_platform/cli.py`：ExternalCall 查询和人工 reconcile 入口；
+- `tests/gates/test_o4_contract_gate.py`：6 项 O4 Contract 门禁，覆盖 metadata、stale callback、duplicate receipt、成功/失败/放弃对账、Anthropic timeout、局部提交失败和 API/CLI。
+
+O4 验收命令及结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o4_contract_gate.py -q
+6 passed
+
+py -3.9 -m pytest -q
+81 passed, 1 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+
+py -3.9 -m ruff format --check .
+通过
+```
+
+全量测试中的跳过项是未配置隔离 PostgreSQL、MinIO 真实服务环境的专项测试，其中包括历史 PostgreSQL 专项和 O5 真实服务专项。O4 尚不宣称真实云端 Provider E2E、生产级多 Worker lease、工具权限/字段脱敏、预算计费或完整 Error Envelope 已完成；这些分别进入 O5、O6、O7 或后续 Control Plane 阶段。真实 Provider E2E 如需验收，应作为隔离环境的后续专项，不进入默认离线门禁。
+
+## O5 当前冻结状态（O5-L 已通过，O5-P 延期）
+
+O5 已拆分为两个层次：O5-L 是当前本地环境的可交付验收，O5-P 是未来服务器环境的生产就绪验收。O5-L 已通过并冻结，可以进入 O6；O5-P 不作为 O6 前置条件，也不代表当前平台已经达到生产级。2026-12-01 的隔离基础设施演练和后续接管证据见 [o5-real-drill-report.md](o5-real-drill-report.md)。
+
+O5 子门禁：
+
+| 子门禁 | 验收范围 | 状态 |
+| --- | --- | --- |
+| O5-A | SQLite/数据库队列 Contract、Lease/Fencing、Outbox、ArtifactStore | 已通过离线门禁 |
+| O5-B | 隔离 PostgreSQL 并发、迁移和事务 | 已通过一次真实演练 |
+| O5-C | MinIO 工件、备份恢复和内容校验 | 已通过一次真实演练 |
+| O5-D | Prometheus、Alertmanager、OTel Collector 基础观测 | 已通过一次真实演练 |
+| O5-E（O5-L） | 本地多 Worker 被杀接管、旧 Worker fencing、Outbox 重启幂等和失败保留 | 已通过 SQLite 与一次隔离 PostgreSQL 进程级证据 |
+| O5-P | 生产长期多 Worker、长期 Outbox、日志归档、外部通知和跨主机故障运维 | 延期，需服务器和长期运行环境 |
+
+已形成的阶段内证据：
+
+- `agent_platform/queue.py`：Queue lease、heartbeat、visibility timeout、fencing token、retry backoff、dead-letter，以及 SQLite/数据库队列的跨实例接管边界；
+- `agent_platform/db.py`、`agent_platform/repository.py`、`migrations/versions/0007_o5_outbox.py`、`0008_o5_task_leases.py`：RunEvent 与 OutboxEvent 的同事务写入、Task lease 字段、Outbox 查询和发布标记；
+- `agent_platform/artifact_storage.py`：本地/S3-compatible ArtifactStore 的读取、内容校验和内容地址不可变保护；
+- `agent_platform/config.py`、`agent_platform/observability.py`：PostgreSQL 连接池参数、Prometheus text backend、阈值告警去重和可选 OTel tracer boundary；
+- `docker-compose.o5.yml`、`deploy/o5/`：隔离 PostgreSQL、MinIO、Prometheus、Alertmanager 和 OTel Collector 拓扑；
+- `scripts/o5-*.ps1`、`docs/o5-operations.md`：烟测、备份恢复和证据收集入口；
+- `tests/gates/test_o5_contract_gate.py`：10 项 O5 离线 Contract 测试；`tests/integration/test_o5_*.py`：显式配置后运行的真实服务门禁。
+
+O5-L 已形成的结论：
+
+- 本地 PostgreSQL/SQLite 的进程级接管、fencing 写回和 Outbox 重启语义已有证据；
+- 当前只承诺本地/隔离环境的 Artifact、指标、告警和 OTel 基础边界。
+
+O5-P 延期项：
+
+- PostgreSQL 多 Worker 长期运行、跨主机故障接管、死信运维流程和压力/耐久性演练；
+- S3/MinIO 断网重试、对象一致性修复和保留策略；
+- Outbox 长期发布、外部通知接收器、日志归档和生产 SLO 管理。
+
+O5 当前验证命令及结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o5_contract_gate.py -q
+10 passed
+
+py -3.9 -m pytest tests/gates/test_o5_worker_outbox_gate.py -q
+3 passed
+
+py -3.9 -m pytest -q
+104 passed, 5 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+
+py -3.9 -m ruff format --check .
+83 files already formatted
+
+py -3.9 -m compileall -q agent_platform migrations
+通过
+```
+
+当前跳过项是未配置 `STAGE2_POSTGRES_URL` 的历史 PostgreSQL 专项，以及当前清理 Docker 演练镜像后未配置 `POSTGRES_TEST_DATABASE_URL`/`S3_TEST_ENDPOINT_URL` 的 O5 真实服务专项。跳过项不构成新的真实演练证据；历史真实演练结果以 [o5-real-drill-report.md](o5-real-drill-report.md) 为准。
+
+真实演练入口：
+
+```text
+docker compose -f docker-compose.o5.yml -p shortdrama-o5 up -d
+.\scripts\o5-smoke.ps1 -ComposeProject shortdrama-o5
+.\scripts\o5-backup.ps1 -ComposeProject shortdrama-o5
+```
+
+若镜像不存在，必须先检查 C 盘空间，再显式执行 `docker compose ... build`；不得把 `--build` 放入默认验收命令。历史真实演练已经通过，但演练结束后镜像被清理，当前机器不能把历史结果当作立即可重现状态；详见 `docs/o5-operations.md` 和 `docs/o5-real-drill-report.md`。
+
+O5-L 的 SQLite/隔离 PostgreSQL 进程接管和 Outbox 重启证据已通过，因此允许进入 O6。O5-P 的生产长期能力仍延期，不能把进入 O6 解读为生产级平台验收完成。
+
+## O6 当前冻结状态（O6-L 已通过，O6-P 延期）
+
+O6 已拆分为两个层次：O6-L 是当前本地环境的安全可交付验收，O6-P 是未来生产环境的安全就绪验收。O6-L 已通过并冻结；O6-P 不阻塞后续本地阶段。默认 `AUTH_ENABLED=false` 只为保持既有离线 CLI 兼容；开启后 API 使用 Bearer API Token、Workspace 成员和 RBAC 校验。
+
+已形成的实现证据：
+
+- `agent_platform/security.py`：User、WorkspaceMember、Role、Permission、API Token、Secret Manager 和 tamper-evident Audit Event；
+- `agent_platform/db.py`、`migrations/versions/0009_o6_identity_security.py`：身份、成员、角色权限、Token、Secret 和审计链持久化；
+- `agent_platform/api.py`：Bearer 鉴权、跨 Workspace 资源隔离、权限拒绝统一响应、Bootstrap、成员、Secret、审计查询、Artifact 读取、Workflow publish、请求大小和本地速率限制；
+- `agent_platform/cli.py`、`agent_platform/tools.py`：CLI Token 权限透传、导出/审核/运行授权和 ToolRegistry 调用授权；
+- `tests/gates/test_o6_contract_gate.py`：跨 Workspace、越权不泄露、Token 撤销、Secret 轮换、审计篡改、API/CLI、Artifact、Tool 和 Workflow publish 门禁。
+
+O6 当前门禁结果：
+
+```text
+py -3.9 -m pytest tests/gates/test_o6_contract_gate.py -q
+10 passed
+
+py -3.9 -m pytest -q
+104 passed, 5 skipped
+
+py -3.9 -m ruff check .
+All checks passed
+```
+
+O6-P 延期项：
+
+- TLS 终止、浏览器 Cookie 场景下的 CSRF 防护和外部 IdP/OIDC；
+- 云 KMS/Vault 等生产 Secret Manager、脱敏导出、分布式限流和安全运维演练；
+- 多主机身份生命周期、长期密钥轮换和生产安全审计归档。
+
+O6-L 通过后允许进入 O7；进入后续阶段不代表 O6-P 生产安全验收完成。当前导出器只提供授权范围内的完整导出，脱敏导出尚未作为已支持能力对外承诺。O5-P 的生产长期 Worker/Outbox 能力仍按延期口径执行。
 
 ## 阶段 1 当前验收
 
@@ -206,4 +478,4 @@ script-to-shotlist Run: completed
 PostgreSQL: 6 artifacts, 5 checkpoints, 2 evidence
 ```
 
-阶段 7 已通过，允许将整体 v1 目标标记为完成。明确延期项仍为生产级多 worker lease/可见性超时、真实云对象存储端到端演练、OpenTelemetry exporter、完整鉴权/多租户、复杂计费、真实媒体生成和更多业务工作流；这些不被当前代码宣称为已支持。
+阶段 7 已通过，允许将“历史 Runtime v1 离线基线”标记为完成，不代表 OPC O5～O8 已完成。明确延期项仍为生产级多 worker lease/可见性超时、真实云对象存储端到端演练、OpenTelemetry exporter、完整鉴权/多租户、复杂计费、真实媒体生成和更多业务工作流；这些不被当前代码宣称为已支持。

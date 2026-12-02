@@ -18,4 +18,4 @@ Control Plane、Workflow Runtime、Execution Plane、Data Plane 和 Observabilit
 
 ## ADR-005 Adapter/扩展点的暂缓能力
 
-`ModelProvider`、`ToolRegistry`、`WorkflowAdapter`、`ArtifactStore` 和 `AnthropicModelAdapter` 是扩展点。默认仍是 FakeModel、本地文件和同步 API；阶段 7 已补充官方 Anthropic SDK 边界、SQLite 本地队列 Worker、S3-compatible adapter 和 `script-to-shotlist` 示例。生产级多 worker lease、云端端到端演练、OpenTelemetry、权限系统和更多业务工作流仍独立延期。
+`ModelProvider`、`ToolRegistry`、`WorkflowAdapter`、`ArtifactStore` 和 `AnthropicModelAdapter` 是扩展点。默认仍是 FakeModel、本地文件和同步 API；O4 已补充官方 Anthropic SDK 边界、ProviderCallMetadata、ExternalCall receipt fence 和 reconciliation；O5 已补充 SQLite/隔离 PostgreSQL Worker 接管、S3-compatible adapter、基础 Prometheus/Alertmanager/OTel 演练和 `script-to-shotlist` 扩展验证；O6 已补充本地 Token/RBAC、Secret 和审计边界。生产级多 worker 长期运行、Outbox 长期发布、日志归档、外部 IdP、TLS/CSRF、生产 Secret Manager 和更多业务工作流仍独立延期。

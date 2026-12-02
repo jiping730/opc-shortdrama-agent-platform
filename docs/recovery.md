@@ -21,7 +21,15 @@
 
 ## Unknown 外部调用
 
-传输超时/连接中断不能证明 provider 未执行。ExternalCall 标记 `unknown`，Attempt 使用 `external_result_unknown`，Run 进入 `needs_recovery`。默认 resume 不重放，直到加入明确的 provider reconciliation/人工确认策略。
+传输超时/连接中断不能证明 provider 未执行。ExternalCall 标记 `unknown`，Attempt 使用 `external_result_unknown`，Run 进入 `needs_recovery`。`resume` 和普通 `retry` 都不会重放该调用；O4 通过匹配 `provider_request_id`、`session_id`、`nonce` 和 `generation` 的人工/Provider 对账确认结果。
+
+对账有三种显式结果：
+
+- `succeeded`：先验证 Provider 返回的业务结果，再提交 Artifact、Attempt、Step 和 Checkpoint；
+- `failed`：确认外部调用没有成功结果，Run 进入 `failed`，之后才允许显式 retry；
+- `abandoned`：人工确认放弃外部调用，同样不会自动发起新的副作用调用。
+
+如果 Provider 已成功但本地提交失败，ExternalCall 保留为 `reconciling`，不会把它伪装成失败或再次调用 Provider。查询接口为 `GET /api/v1/external-calls/{external_call_id}`，对账接口为 `POST /api/v1/external-calls/{external_call_id}/reconcile`，CLI 使用 `external-call reconcile`。
 
 ## Idempotency
 

@@ -1,8 +1,8 @@
 # 能力吸收矩阵与完善路线
 
-本文档基于当前仓库代码、测试门禁和已完成演示整理，用来回答三个问题：
+本文档基于当前仓库代码、最新测试门禁和已完成演示整理，用来回答三个问题：
 
-1. 四个参考项目的哪些通用能力已经被本项目重新实现；
+1. 五类参考能力的哪些通用能力已经被本项目重新实现；
 2. 哪些能力只有接口或离线 Contract，不能宣称为生产能力；
 3. 下一步应该按什么顺序继续完善。
 
@@ -16,7 +16,7 @@
 | B 已抽象 | 已有接口、Adapter 或离线 Contract，但缺少真实外部环境、并发或生产级验证 |
 | C 待实现 | 当前只有设计结论、扩展点或延期说明，不能作为已支持能力对外承诺 |
 
-## 一、四个参考项目的能力吸收矩阵
+## 一、五类参考能力的能力吸收矩阵
 
 ### 1. Agent Workflow
 
@@ -24,19 +24,19 @@
 | --- | --- | --- | --- | --- |
 | Workflow/Skill 分层 | `WorkflowAdapter` 将业务编排和持久化 Runtime 分离 | `agent_platform/workflows/base.py`、`legacy.py`、`tests/gates/test_stage1_gate.py` | A | 尚未达到原项目全部业务 Skill 的功能覆盖 |
 | 生命周期委托 | 支持 `register`、`validate`、`start`、`resume`、`execute_step`、`recover` | `WorkflowAdapter` Contract、Adapter fail-fast 测试 | A | 旧 Workflow 的真实实现需要由部署方注入，仓库不携带参考源码 |
-| 稳定 ID 和幂等生成 | `stable_id`、输入哈希、Attempt idempotency key、Artifact hash | `agent_platform/domain.py`、`runtime.py`、阶段 3 门禁 | A | 高并发条件下的数据库唯一约束和跨 Worker 抢占仍需强化 |
-| ReviewGate | ReviewTask 持久化、场景级拒绝、局部修订和通过场景复用 | `runtime.py`、`script_to_storyboard.py`、阶段 4/5 门禁 | A | 审核角色、权限、多人会签、审核 Diff 尚未实现 |
-| Tool Bridge 思想 | ToolDefinition、输入/输出 Schema、超时/重试/幂等元数据、结构化错误 | `agent_platform/tools.py`、`tests/unit/test_tools.py` | B | 会话/nonce 绑定、stale callback 防护、外部回执 reconciliation 尚未实现 |
-| 注入式模型 | `ModelProvider`、FakeModel、Anthropic Adapter | `agent_platform/providers.py`、阶段 7 Contract 测试 | B | 真实模型端到端、Token/成本统计、限流和生产提示词版本管理尚未完成 |
+| 稳定 ID 和幂等生成 | `stable_id`、输入哈希、Attempt/ExternalCall 幂等唯一约束、Artifact hash | `agent_platform/domain.py`、`db.py`、`repository.py`、O1/O5 门禁 | A | PostgreSQL 生产长期并发、压力和耐久性测试仍延期 |
+| ReviewGate | ReviewTask 持久化、场景级拒绝、局部修订、通过场景复用和 Reviewer RBAC | `runtime.py`、`script_to_storyboard.py`、`security.py`、O6 门禁 | A | 多人会签、审核 Diff 和复杂审批策略尚未实现 |
+| Tool Bridge 思想 | ToolDefinition、输入/输出 Schema、超时/重试/幂等元数据、结构化错误和 Workspace 调用授权 | `agent_platform/tools.py`、`security.py`、O6 门禁 | A（本地 Contract） | 工具会话/nonce、字段级脱敏和生产级工具策略仍待完善；Provider 回执已由 O4 覆盖 |
+| 注入式模型 | `ModelProvider`、FakeModel、官方 Anthropic SDK Adapter、ProviderCallMetadata | `agent_platform/providers.py`、`tests/gates/test_o4_contract_gate.py`、阶段 7 Contract 测试 | A（离线 Contract） | 真实模型端到端、Token/成本统计、限流和生产提示词版本管理尚未完成 |
 
 ### 2. Context
 
 | 能力 | 本项目实现 | 代码与测试证据 | 状态 | 尚未覆盖 |
 | --- | --- | --- | --- | --- |
-| 证据优先 | Evidence 保存 source range、source text、hash，并被事实/分镜引用 | `agent_platform/schemas.py`、`script_to_storyboard.py`、阶段 4 门禁 | A | 尚未形成更通用的跨业务 Evidence 规则包 |
-| 数据契约 | ScriptInput、Scene、Fact、Shot、Storyboard、ShotList 使用 Pydantic 严格 Schema | `agent_platform/schemas.py` | A | 尚未建立独立的版本化 Contract Registry 和兼容性策略 |
-| 原文索引 | 确定性场景切分，生成稳定 scene ID 和 source offset | `ScriptToStoryboardAdapter._split_script`、阶段 4 门禁 | A | 当前解析规则仍是第一版，复杂剧本格式、导入预览和人工确认尚未覆盖 |
-| 事件与可追溯写回 | RunEvent、Artifact lineage、Attempt、ExternalCall 可查询 | `repository.py`、`exporter.py`、阶段 2/3/5 门禁 | A | 事件 Schema 版本、跨服务 trace、长期归档策略尚未完成 |
+| 证据优先 | 新 Evidence 强制绑定 ScriptVersion，校验 source range、source text、hash，并被事实/分镜引用 | `schemas.py`、`repository.py`、`script_to_storyboard.py`、O1 门禁 | A | 历史 NULL Evidence 只读兼容；尚未形成更通用的跨业务 Evidence 规则包 |
+| 数据契约 | Pydantic Schema、ScriptVersion/Scene 持久化、字段 schema_version 和 WorkflowRegistry | `agent_platform/schemas.py`、`db.py`、`workflows/base.py`、`tests/gates/test_o1_contract_gate.py` | A | 兼容性矩阵、迁移策略和正式 Contract 发布流程仍待完善 |
+| 原文索引 | 确定性场景切分，稳定逻辑 scene ID，ScriptVersion/Scene 持久化和 source offset | `agent_platform/script_processing/parser.py`、`db.py`、O2 门禁 | A（最小版） | 行级 SourceIndex、复杂剧本格式和通用 Context Contract 尚未覆盖 |
+| 事件与可追溯写回 | RunEvent sequence/schema/correlation/actor、事务写锁/冲突重试、Artifact lineage、Attempt、ExternalCall receipt 和 reconciliation 可查询 | `repository.py`、`db.py`、`exporter.py`、`tests/gates/test_o4_contract_gate.py` | A（SQLite/离线） | PostgreSQL 生产并发压测、跨服务 trace 和长期归档策略尚未完成 |
 | 规则和证据覆盖 | 校验事实/分镜 Evidence 存在性及场景覆盖率 | `script_to_storyboard.py`、阶段 4 门禁 | A | 复杂业务规则、规则解释和规则配置化尚未完成 |
 | 专有上下文 | 未引入参考项目中的组织、云资源、身份和业务数据 | `docs/reference-analysis.md`、阶段 0 门禁 | A | 如未来需要，只能以脱敏、独立 Contract 和独立 Adapter 重新设计 |
 
@@ -46,10 +46,10 @@
 | --- | --- | --- | --- | --- |
 | 剧本拆解 | 先按确定性规则拆分场景，再生成事实和分镜 | `workflows/script_to_storyboard.py` | A | 目前是可控最小实现，不等于完整剧本解析引擎 |
 | 结构化校验 | Pydantic `extra=forbid`、字段约束、Evidence 覆盖和全场景覆盖校验 | `schemas.py`、阶段 4 门禁 | A | 尚未覆盖更多剧本格式、版本迁移和兼容输入 |
-| Checkpoint | 每个安全边界保存上下文、下一步和 Artifact 引用 | `runtime.py`、`repository.py`、阶段 3 门禁 | A | 尚未实现生产级 Worker lease、心跳和可见性超时 |
+| Checkpoint | 每个安全边界保存上下文、下一步和 Artifact 引用 | `runtime.py`、`repository.py`、阶段 3/O5 门禁 | A | 生产长期 Worker lease、心跳、可见性超时运维和跨主机接管仍延期 |
 | 进程恢复 | `recover()` 将遗留运行状态恢复到可继续执行的边界 | `runtime.py`、`tests/unit/test_runtime.py` | A | 外部调用未知结果仍需要人工确认或 provider reconciliation |
 | 局部重试 | 只对 rejected scene 创建新 Attempt，其他场景复用旧结果 | `runtime.py`、阶段 3/4 门禁 | A | 更复杂的步骤依赖图、批量场景重试和冲突合并尚未实现 |
-| Preview/Confirm | 当前有校验和审核暂停，但没有独立导入预览确认工作流 | `api.py`、`script_to_storyboard.py` | B | 增加导入预览、修改后确认、版本比较和回滚 |
+| Preview/Confirm | ImportPreview 持久化、确定性 Parser、场景边界修改、Confirm、ScriptVersion 比较和回滚 | `script_processing/`、`db.py`、`api.py`、`cli.py`、O2 门禁 | A（SQLite/离线最小版） | 多格式 Parser、行级诊断、通用 Context Contract 和生产并发仍未完成 |
 | 数据库事务 | SQLAlchemy、SQLite、PostgreSQL URL、Alembic 初始迁移 | `db.py`、`migrations/`、阶段 2/6 验收 | A | 索引、备份、在线迁移、数据保留和并发压测尚未完成 |
 
 ### 4. CLI
@@ -63,16 +63,28 @@
 | 导出 | JSON、CSV、HTML 包含 Run、步骤、审核、审计和工件信息 | `exporter.py`、阶段 5 门禁 | A | 尚未提供脱敏策略、分页导出、增量导出和大文件流式导出 |
 | 服务端边界 | 当前 CLI 直接操作本地 Control Plane 和数据库 | `cli.py`、`config.py` | B | 未来远程 CLI 需要认证、TLS、版本协商和服务端错误映射 |
 
+### 5. Eval / 治理
+
+| 能力 | 本项目实现 | 代码与测试证据 | 状态 | 尚未覆盖 |
+| --- | --- | --- | --- | --- |
+| Schema/规则门禁 | 当前有 Workflow Schema、Evidence coverage 和阶段测试 | `schemas.py`、`tests/gates/` | A | 尚未形成独立 Eval Case、Scorer 和 Receipt Contract |
+| 成功/失败样本 | FakeModel 有确定性成功、非法输出、超时、模型错误和 unknown 模式 | `providers.py`、阶段 7 门禁 | B | 尚未建立脱敏 Golden Dataset 和失败归因目录 |
+| 评测回执 | RunEvent、Attempt 和导出可以保留运行证据 | `repository.py`、`exporter.py` | B | 尚未建立不可变 Baseline、Runner/Scorer 版本和审计回执 |
+| 风险分级 | 当前错误分类和 Review Gate 可以阻断不安全状态 | `domain.py`、`runtime.py` | B | 尚未建立低/中/高风险发布策略和人工抽检闭环 |
+| 权限和候选写入 | O6 Workspace/RBAC、审计主体和本地写入授权已实现；Eval 独立权限仍未拆出 | `security.py`、`api.py`、`cli.py`、O6 门禁 | B | 需要将评测候选与生产写入、人工授权明确隔离 |
+
 ## 二、平台当前完整度
 
 | 平台层 | 已有能力 | 当前真实边界 |
 | --- | --- | --- |
-| Control Plane | REST API、CLI、管理台、Review、Error Inbox、导出 | 默认同步、本地单进程、无认证和多租户 |
-| Workflow Runtime | 11 步 storyboard 流程、状态机、Attempt、Checkpoint、恢复和局部重试 | 生产级并发调度和跨 Worker 抢占尚未完成 |
-| Execution Plane | FakeModel、Anthropic Contract、ToolRegistry、SQLite LocalWorker | 默认离线；真实模型和外部调用尚未做生产 E2E |
-| Data Plane | SQLite 默认、PostgreSQL 配置、Alembic、Local/S3 ArtifactStore | S3 只有 Contract/注入测试，未做真实云端演练 |
-| Observability | RunEvent、Attempt、ExternalCall、时间线和基础错误收件箱 | OpenTelemetry、指标后端、告警和长期日志归档延期 |
+| Control Plane | REST API、CLI、管理台、Review、Error Inbox、导出、O6-L 本地 RBAC 和资源授权 | 默认同步、本地单体；生产级 IdP、远程 CLI 和多租户治理尚未完成 |
+| Workflow Runtime | 11 步 storyboard 流程、状态机、Attempt、Checkpoint、恢复和局部重试；O5-L 有 Lease/Fencing/Outbox Contract | 生产长期并发、跨主机 Worker 运维和压力/耐久性验证尚未完成 |
+| Execution Plane | FakeModel、Anthropic SDK Contract、ProviderCallMetadata、ExternalCall reconciliation、带 Workspace 授权的 ToolRegistry、SQLite LocalWorker | 默认离线；真实模型、工具生产策略和外部调用尚未做生产 E2E |
+| Data Plane | SQLite 默认、PostgreSQL 配置、Alembic、Local/S3 ArtifactStore、O5 隔离演练配置 | PostgreSQL/MinIO、备份恢复已有一次隔离真实演练证据；断网重试、对象一致性修复、保留策略和长期运维延期 |
+| Observability | RunEvent、Attempt、ExternalCall、时间线、Prometheus text backend、阈值告警和可选 OTel boundary | Prometheus/Alertmanager/OTel Collector 已有一次隔离真实演练证据；长期日志归档、生产通知和 SLO 管理延期 |
 | Workflow Extension | `script-to-shotlist` 复用同一 Runtime | 更多工作流、统一 Contract Registry 和版本迁移待实现 |
+| Security | O6-L 本地 Bearer Token、Workspace/RBAC、Secret、审计和 API/CLI/Artifact/Tool/Workflow 授权 | O6-P 的外部 IdP、TLS/CSRF、云 KMS/Vault、脱敏导出和长期安全运维延期 |
+| Eval / Governance | FakeModel 模式、Schema/Evidence 门禁、RunEvent 和导出证据 | O7 尚未开始；Golden Dataset、Scorer、Baseline、Receipt、风险分级和质量看板待实现 |
 
 因此，当前项目可以称为“可运行的模块化单体 v1”和“企业级 Runtime 基础版”，不能称为已经完成生产级企业平台。
 
@@ -89,7 +101,7 @@
 
 验收结果应能回答：给定一项能力，能否在 5 分钟内找到实现、测试和运行证据。
 
-### P1 完成四个参考项目的通用能力吸收
+### P1 完成五类参考能力的通用能力吸收
 
 #### Context 方向
 
@@ -104,13 +116,13 @@
 
 #### Main 方向
 
-把当前最小 `_split_script` 演进为独立的 Script Processing 模块：
+O2 已将当前最小 `_split_script` 抽离为独立的 Script Processing 最小模块；后续只补齐明确延期能力：
 
-- Parser Strategy：支持多种剧本格式；
-- Import Preview：先展示场景和 Evidence，再确认导入；
-- Validation Report：输出可解释的结构化问题；
-- Revision/Confirm：允许人工修改后重新校验；
-- 解析规则版本化，保证同一输入可以复现历史结果。
+- Parser Strategy：后续支持多种剧本格式；
+- Import Preview：已完成场景预览和 Confirm；
+- Validation Report：已完成结构化范围、重叠和原文校验问题；
+- Revision/Confirm：已完成场景边界修改、版本比较和回滚；
+- 解析规则版本化：当前保存 parser_version，完整回放/兼容迁移后置。
 
 验收：同一剧本在相同规则版本下得到稳定 scene ID；修改一个场景不会改变无关场景的 ID 和 Artifact。
 
@@ -138,17 +150,27 @@
 
 验收：脚本客户端只根据 JSON 和退出码就能区分成功、可重试失败、不可重试失败和结果未知。
 
-### P2 生产可靠性和安全
+#### Eval / 治理方向
 
-完成后才适合把平台交给多人或长期运行：
+把脱敏评测资料转化为平台可执行的质量门禁：
 
-- PostgreSQL 正式索引、备份、迁移和连接池；
-- Worker lease、心跳、可见性超时和优雅取消；
-- 真实队列 Adapter 和故障恢复；
-- Workspace/Project 权限、RBAC、审计主体和租户隔离；
-- Secret Manager、限流、TLS、输入大小限制和数据保留；
-- S3/MinIO 真实端到端测试；
-- OpenTelemetry trace、指标和告警。
+- Eval Case、成功样本和失败样本；
+- Schema、Rule、Evidence、Continuity 和 Human Sampling Scorer；
+- Runner、Scorer、Baseline 和 Receipt 版本；
+- 评测候选与生产写入权限隔离；
+- 失败必须归因到输入、规则、模型、工具、权限或 Scorer。
+
+验收：模型、Prompt、Parser 或 Schema 变更都能在固定脱敏样本上复现、比较和回滚。
+
+### P2 生产可靠性和安全（O5-P/O6-P 剩余项）
+
+O5-L/O6-L 的本地 Contract 已完成；以下剩余能力完成后，才适合把平台交给多人或长期运行：
+
+- PostgreSQL 多 Worker 长期运行、跨主机接管、压力/耐久性测试、长期 Outbox 发布和日志归档；
+- 外部队列 Adapter、优雅排空和生产故障恢复；
+- 外部 IdP、TLS/CSRF、云 KMS/Vault、分布式限流、脱敏导出和数据保留；
+- S3/MinIO 断网重试、对象一致性修复和长期端到端运维；
+- OpenTelemetry 生产导出可靠性、告警通知和 SLO 管理。
 
 验收：杀掉 Worker、断开模型连接、重复提交请求或切换实例后，不能重复产生成功 Artifact，也不能丢失人工审核状态。
 

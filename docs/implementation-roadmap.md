@@ -16,7 +16,7 @@
 4. 必须补充的测试；
 5. 进入下一步的门槛。
 
-当前阶段 0～7 已完成的是核心 Runtime v1 验收。本路线图从“能力矩阵完整实现”开始，不把已有的离线 Contract 直接等同于生产能力。
+R0～R8 是能力矩阵的长期路线记录；当前唯一执行入口是开工门禁 O0～O8。本路线图从“能力矩阵完整实现”开始，不把已有的离线 Contract 直接等同于生产能力。
 
 ## 2. 总体依赖关系
 
@@ -169,32 +169,42 @@ agent_platform/context/
 
 ### 5.2 主要实现
 
-建议新增：
+O2 已完成的最小实现：
 
 ~~~text
 agent_platform/script_processing/
 ├── parser.py
-├── strategies/
-│   ├── scene_heading.py
-│   ├── plain_text.py
-│   └── structured_script.py
 ├── preview.py
 ├── validation.py
-├── revisions.py
-└── import_service.py
+└── __init__.py
 ~~~
 
 实现内容：
 
 - 将当前 _split_script 从业务 Adapter 中抽出；
 - 定义 ParserStrategy 接口和解析规则版本；
-- 支持场景标题、角色、对白、动作、地点和道具的基础识别；
+- 当前版本先支持确定性场景标题切分；多格式策略保留为扩展点；
 - 生成 ImportPreview，不直接进入模型生成；
 - 允许用户修改场景边界、标题和标签；
-- Confirm 后才创建正式 ScriptVersion 和 Evidence；
+- Confirm 后才创建正式 confirmed ScriptVersion 和 Scene；Run 创建 run-scoped Evidence；
 - 修改一个场景时保持无关 scene_id、Evidence 和 Artifact 不变；
 - 输出结构化 ValidationReport；
 - 允许保存 rejected import、修订版本和回滚版本。
+
+O2 实际代码和门禁已落地：`ImportPreviewModel`、Alembic `0005_script_import_preview`、版本化 Runtime/API/CLI，以及 `tests/gates/test_o2_contract_gate.py`。O2 当前只证明 SQLite/离线单进程边界；多格式 Parser、PostgreSQL 并发、生产 Worker 和真实 Provider 不在本阶段。
+
+### 5.6 O3 `script-to-storyboard` MVP（已通过离线门禁）
+
+O3 在 O2 confirmed ScriptVersion 之上交付第一条真实业务闭环：
+
+- 执行 `prepare_input` 到 `export_artifacts` 的 11 步工作流；
+- 对 Fact、Shot 和 Storyboard 执行 Pydantic、Evidence 归属和基础连续性校验；
+- 在 `waiting_review` 暂停，按 scene 创建 ReviewTask；
+- 只对被拒绝场景执行 `revise_rejected_scenes`，通过场景复用原结果；
+- 每个安全边界创建 Checkpoint，进程中断后恢复且不重复成功步骤；
+- 审核完成后允许 JSON、CSV、HTML 导出，未完成审核的 Run 被拒绝导出。
+
+O3 证据为 `tests/gates/test_o3_contract_gate.py` 的 6 项 Contract 门禁、阶段 5 的 API/CLI/管理页门禁和现有端到端演示。O3 只证明 SQLite/离线 MVP，不包含真实模型生产闭环、生产级 Worker 并发、权限系统、完整管理台或其他业务工作流。
 
 ### 5.3 实现后新增功能
 
@@ -222,7 +232,7 @@ agent_platform/script_processing/
 - 解析规则升级有迁移或兼容策略；
 - 现有离线 E2E 全部保持通过。
 
-## 6. R3 Agent Tool Bridge 与 ExternalCall Reconciliation
+## 6. R3/O4 Agent Tool Bridge 与 ExternalCall Reconciliation（O4 已冻结）
 
 ### 6.1 对应能力矩阵
 
@@ -233,10 +243,13 @@ agent_platform/script_processing/
 - stale callback；
 - 结果未知；
 - provider reconciliation；
-- 工具权限和版本；
-- 请求/响应脱敏。
+- ToolRegistry 版本和调用契约。
+
+工具权限、调用主体校验、请求/响应字段级脱敏和持久化工具审计不属于本阶段，分别留到 R6/O6 安全阶段及后续治理阶段。
 
 ### 6.2 主要实现
+
+O4 已完成 SQLite/离线 ExternalCall reconciliation Contract。实现集中在现有模块化单体边界，不新增未实现的 `execution/` 服务目录；ToolRegistry 权限、字段级脱敏和真实云端对账后置。
 
 扩展：
 
@@ -245,33 +258,28 @@ agent_platform/tools.py
 agent_platform/providers.py
 agent_platform/runtime.py
 agent_platform/repository.py
-agent_platform/execution/
-├── calls.py
-├── reconciliation.py
-├── callbacks.py
-└── permissions.py
+migrations/versions/0006_external_call_reconciliation.py
+tests/gates/test_o4_contract_gate.py
 ~~~
 
 实现内容：
 
-- ToolCall 增加 session_id、nonce、correlation_id、started_at、finished_at；
-- ExternalCall 增加 provider_request_id、reconciliation_status 和 callback_generation；
+- ProviderCallMetadata 和 ExternalCall 增加 provider_request_id、session_id、nonce、generation 和 correlation_id；
+- ExternalCall 增加 `reconciling` 中间状态和 receipt fence；
 - 迟到回执必须根据 nonce、session 和 generation 拒绝；
 - 同一幂等键的重复回执只能产生一个成功结果；
-- provider 超时后进入 reconciliation queue；
-- 增加人工确认和 provider 查询接口；
-- 请求、响应和错误日志做字段级脱敏；
-- ToolRegistry 增加工具权限、版本兼容和调用主体校验；
-- 将成功但持久化失败划分为可恢复状态，不重复调用 provider。
+- provider 超时后进入 `unknown`，人工对账后进入成功、失败或放弃；
+- 增加人工确认和 Provider 查询 API/CLI；
+- Provider 成功但本地提交失败时保留 `reconciling`，禁止盲目重复调用；
+- ToolRegistry 权限、字段脱敏、调用主体校验和持久化工具审计留到 O6/O7。
 
 ### 6.3 实现后新增功能
 
 - 外部调用断线后可以查询，而不是盲目重试；
 - 旧 Worker 或旧回调不会污染新 Run；
-- 真实模型和工具调用有完整请求链路；
+- Anthropic 官方 SDK 调用有可追踪的请求回执边界；
 - 管理台可以显示调用正在确认、已确认或需要人工处理；
-- 工具权限可以按 Workspace、Project 和 Workflow 限制；
-- 模型和工具调用日志可以安全导出。
+- ExternalCall 状态、回执和关联标识可以查询；ToolRegistry 当前仅提供进程内审计 Contract，权限和字段脱敏后置。
 
 ### 6.4 测试和验收
 
@@ -280,8 +288,6 @@ agent_platform/execution/
 - 重复 callback 测试；
 - 同一幂等键并发调用测试；
 - provider reconciliation 成功/失败测试；
-- 工具权限拒绝测试；
-- 敏感字段脱敏测试；
 - provider 成功但数据库提交失败的恢复测试。
 
 ### 6.5 完成门槛
@@ -289,7 +295,8 @@ agent_platform/execution/
 - unknown 不会被默认 resume 盲目重放；
 - 所有外部调用均可通过 correlation_id 查询；
 - 同一外部结果最多产生一个成功 Artifact；
-- 真实 Anthropic Adapter 通过隔离集成测试。
+- Anthropic Adapter 的官方 SDK 离线 Contract 通过；真实外网 E2E 作为后续隔离专项，明确不属于当前 O4 门禁；
+- O4 receipt fence、reconciliation、API/CLI 和本地提交失败测试通过。
 
 ## 7. R4 统一 API、CLI 和 Error Contract
 
@@ -357,15 +364,16 @@ agent_platform/controlplane/
 
 ## 8. R5 生产数据、队列、对象存储和观测
 
+当前 O5 代码和真实演练入口已实现，并已完成一次真实基础设施演练；但生产 Worker 故障接管、长期 Outbox 发布和运维归档仍未完成，因此不能把 R5/O5 标记为“生产级全部完成”。SQLite/离线 Worker Contract、PostgreSQL 并发、MinIO、备份恢复、Prometheus/Alertmanager 和 OTel 基础链路的证据见 [o5-real-drill-report.md](o5-real-drill-report.md)。
+
 ### 8.1 对应能力矩阵
 
-主要补齐平台生产边界：
+主要补齐 O5-P 的生产边界；O5-L 的本地/隔离 Contract 已完成：
 
-- PostgreSQL 正式索引和连接池；
-- Worker lease、心跳、visibility timeout；
-- 外部队列；
-- S3/MinIO 真实端到端；
-- OpenTelemetry、指标和告警。
+- PostgreSQL Worker 长期运行、被杀后的跨主机接管、长期 Outbox 发布和日志归档；SQLite 与一次 PostgreSQL 进程接管、Outbox 重启证据已先行通过；
+- 外部队列、长期排空和故障恢复；
+- S3/MinIO 断网、重试、对象一致性修复和保留策略；
+- OpenTelemetry 生产采样、导出可靠性和告警通知闭环。
 
 ### 8.2 主要实现
 
@@ -376,19 +384,16 @@ agent_platform/controlplane/
 - 配置连接池、事务隔离和重试；
 - 增加备份、恢复和数据保留策略。
 
-Worker：
+Worker（O5-L 已有 Contract，O5-P 继续完善）：
 
-- 增加 lease_owner、lease_expiry、heartbeat_at；
-- 使用 fencing token 防止旧 Worker 写回；
-- 支持优雅取消和 visibility timeout；
-- ack/nack 与 Runtime 状态保持一致；
-- 生产队列 Adapter 保持 TaskQueue Contract。
+- 完成长周期 lease/heartbeat/visibility timeout 运维和跨主机接管；
+- 支持优雅取消、排空和生产队列 Adapter；
+- 保持 ack/nack、fencing 与 Runtime 状态一致。
 
 Artifact：
 
-- 真实 S3/MinIO 上传、读取、校验和删除标记；
-- 失败重试和 URI 可用性检查；
-- 数据库 metadata 与对象内容的一致性修复任务。
+- 补齐真实 S3/MinIO 的断网重试、URI 可用性检查和对象保留策略；
+- 增加数据库 metadata 与对象内容的一致性修复任务。
 
 Observability：
 
@@ -411,6 +416,7 @@ Observability：
 - 多 Worker 同一消息抢占测试；
 - lease 过期和 fencing 测试；
 - Worker 被杀后的恢复测试；
+- Outbox 发布器重启幂等、Sink 失败 pending 保留和重复投递去重测试；
 - PostgreSQL 并发事务测试；
 - S3/MinIO 上传、读取、断网和重试测试；
 - 备份恢复演练；
@@ -422,22 +428,19 @@ Observability：
 - 不能重复产生成功 Artifact；
 - 不能丢失 ReviewTask 和 Checkpoint；
 - PostgreSQL 和对象存储均有独立演练记录；
-- 生产 Worker 的并发和故障测试通过。
+- PostgreSQL 生产 Worker 的长期并发、被杀接管和故障测试通过；Outbox 长期发布和运维证据完整。
 
 ## 9. R6 身份、权限和安全
 
 ### 9.1 对应能力矩阵
 
-补齐当前明确延期的：
+**当前状态**：O6-L 本地身份、RBAC、Workspace 隔离、Token、Secret、审计、API/CLI/Artifact/Tool/Workflow publish 授权已通过 10 项门禁并冻结。O6-P 不再重复实现本地 Auth/RBAC，剩余内容是生产身份基础设施和安全运维：
 
-- Auth；
-- RBAC；
-- Workspace/Project 隔离；
-- 审计主体；
-- Secret Manager；
-- TLS、限流和输入保护。
+- 外部 IdP/OIDC、TLS/CSRF；
+- 云 KMS/Vault、长期密钥轮换和多主机身份生命周期；
+- 分布式限流、脱敏导出和生产安全审计归档。
 
-### 9.2 主要实现
+### 9.2 已实现与剩余实现
 
 领域对象：
 
@@ -458,24 +461,36 @@ Observability：
 - Error Inbox 处理；
 - Tool/Model 调用权限。
 
-安全能力：
+O6-L 已实现：
 
 - Token 不进入日志；
 - Secret Manager 注入模型凭据；
 - 请求大小和文件大小限制；
 - API 限流；
-- TLS；
-- 脱敏导出；
-- 管理操作写 AuditEvent。
+- 管理操作写 AuditEvent；
+- API/CLI/Artifact/Tool/Workflow publish 的 Workspace 授权。
 
-### 9.3 实现后新增功能
+O6-P 剩余：
 
-- 多个用户可以安全共享一个平台；
+- TLS/CSRF 和外部 IdP/OIDC；
+- 生产 Secret Manager、分布式限流和脱敏导出；
+- 多主机身份生命周期、长期密钥轮换和安全审计归档。
+
+### 9.3 O6-L 已新增功能与 O6-P 目标
+
+O6-L 已新增：
+
+- 多个本地协作者可以在 Workspace 内受控共享；
 - 不同 Workspace 之间无法读取数据；
 - 只有授权 Reviewer 可以批准结果；
 - 只有授权 Developer 可以发布 Workflow；
-- 所有重要操作可追溯到具体用户；
-- 密钥轮换不需要修改代码或提交配置。
+- 重要操作可追溯到具体用户；
+- 本地 Secret 可以轮换且不写入明文数据库。
+
+O6-P 目标：
+
+- 接入外部 IdP、TLS/CSRF 和生产 Secret Manager；
+- 支持脱敏导出、分布式限流和长期安全审计归档。
 
 ### 9.4 测试和验收
 
